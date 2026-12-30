@@ -3,7 +3,7 @@ const PUBLIC = new Set(['info', 'slots', 'get', 'book', 'cancel', 'move']);
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type, authorization, apikey', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 
-/** deps: api(action, payload), claim(), done(id, error), send(mail) o null se la posta non è configurata, from */
+/** deps: api(action, payload), claim(), done(id, error), send(mail) o null se la posta non è configurata, calendar(evento), from */
 export async function handle(req, deps) {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   if (req.method !== 'POST') return json({ error: 'bad_request' }, 405);
@@ -29,7 +29,7 @@ export async function flush(deps) {
   const out = [];
   for (const m of await deps.claim()) {
     let err = null;
-    try { await deps.send(mail(m, deps.from)); } catch (e) { err = String(e?.message || e); console.error('invio', m.id, err); }
+    try { await (m.role === 'calendar' ? deps.calendar(event(m)) : deps.send(mail(m, deps.from))); } catch (e) { err = String(e?.message || e); console.error('invio', m.id, err); }
     await deps.done(m.id, err); out.push({ role: m.role, ok: !err });
   }
   return out;
@@ -53,6 +53,9 @@ const TXT = {
     cancelled: ['Lezione annullata', m => m.actor === 'teacher' ? `Hai annullato la lezione di ${m.subject} con ${m.name}.` : `${m.name} ha annullato la lezione di ${m.subject}.`] },
 };
 
+export const event = m => ({ uid: m.uid, seq: m.seq, gone: m.kind === 'cancelled', start: new Date(m.start).toISOString(), end: new Date(+new Date(m.start) + m.minutes * 6e4).toISOString(),
+  title: `Ripetizione di ${m.subject} con ${m.name}`, place: m.place || '', notes: `${m.name}, ${m.email}\nSposta o cancella: ${m.page}#gestisci=${m.token}` });
+
 export function mail(m, from) {
   const w = when(m.start, m.minutes, m.tz), old = m.old && when(m.old, m.minutes, m.tz), [title, intro] = TXT[m.role][m.kind], gone = m.kind === 'cancelled', stu = m.role === 'student';
   const link = k => `${m.page}#${k}=${m.token}`, rows = [['Quando', `${cap(w.day)}, ${w.from}–${w.to}`], ...(old ? [['Prima era', `${cap(old.day)}, ${old.from}`]] : []), ['Durata', length(m.minutes)], ['Materia', m.subject], ...(m.place && !gone ? [['Dove', m.place]] : []), ...(stu ? [] : [['Studente', `${m.name}, ${m.email}`]])];
@@ -63,7 +66,8 @@ export function mail(m, from) {
   return {
     from: { name: `Ripetizioni${m.teacher ? ' con ' + line(m.teacher) : ''}`, address: from }, to: stu ? m.email : from, replyTo: stu ? from : m.email,
     subject: line(`${title}: ${m.subject}, ${w.short} ${w.from}${stu ? '' : ` (${m.name})`}`), html, text,
-    icalEvent: { method: gone ? 'CANCEL' : 'REQUEST', filename: 'lezione.ics', content: ics(m, from, gone, stu) },
+    // se il calendario del docente è collegato l'invito in allegato creerebbe un doppione
+    ...(stu || !m.calendar ? { icalEvent: { method: gone ? 'CANCEL' : 'REQUEST', filename: 'lezione.ics', content: ics(m, from, gone, stu) } } : {}),
   };
 }
 

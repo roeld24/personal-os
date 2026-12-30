@@ -20,4 +20,11 @@ await fetch('http://localhost:8123/ctl?mail=1'); await fetch('http://localhost:8
 const z = await open(390, 844); await z.goto(U + '#cancella=abc'); await z.waitForSelector('text=Lezione non trovata');
 assert.equal(await k.evaluate(() => document.documentElement.scrollWidth), 390);
 const h = await open(600, 700); await h.goto('file:///tmp/mail.html'); await h.screenshot({ path: '/tmp/mail.png' });
-assert.deepEqual(errs, []); console.log('TUTTO OK, giorni liberi', nFree); await br.close(); await db.end();
+assert.deepEqual(errs, []); await db.query('truncate rip.bookings, rip.outbox'); const J = (path, body) => fetch('http://localhost:8123' + path, body && { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
+const sl = (await J('/api', { action: 'slots', from: new Date().toISOString().slice(0, 10), to: new Date(Date.now() + 9e8).toISOString().slice(0, 10), minutes: 60 })).slots;
+const b1 = await J('/api', { action: 'book', start: sl[0], minutes: 60, subject: 'Fisica', name: 'Eva Neri', email: 'eva@example.com' }); assert.deepEqual(await J('/events'), {});
+assert.equal((await db.query('select rip.calendar_on() as n')).rows[0].n, 1); await J('/api', { action: 'flush' }); let E = Object.values(await J('/events')); assert.equal(E.length, 1); assert.equal(+new Date(E[0].a), +new Date(sl[0]));
+await J('/api', { action: 'move', token: b1.token, start: sl.at(-1) }); E = Object.values(await J('/events')); assert.equal(E.length, 1); assert.equal(+new Date(E[0].a), +new Date(sl.at(-1)));
+const uid = (await db.query('select id from rip.bookings')).rows[0].id; assert.ok((await J('/gs?e=' + encodeURIComponent(JSON.stringify({ uid, seq: 0, start: sl[0], end: sl[0], title: 'x' })))).skipped);
+await J('/api', { action: 'cancel', token: b1.token }); assert.deepEqual(await J('/events'), {}); m = await sent(); assert.ok(!m.at(-1).icalEvent && m.at(-2).icalEvent); await db.query('update rip.settings set calendar=false');
+console.log('TUTTO OK, giorni liberi', nFree); await br.close(); await db.end();
