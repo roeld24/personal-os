@@ -93,7 +93,7 @@ async function manage(token, want) {
 function show(ask, note, title) {
   const b = s.b, off = b.status === 'cancelled', who = s.role === 'teacher' ? `Lezione con ${esc(b.name)}` : 'La tua lezione';
   box.innerHTML = `<h2 tabindex="-1">${title || (ask ? 'Vuoi cancellare questa lezione?' : off ? 'Lezione annullata' : who)}</h2>${whenBox(b.start, b.minutes, b.subject, off)}${note ? `<p>${note}</p>` : ''}<p class="err" role="alert" hidden></p>
-    <div class="opts">${off ? (s.role === 'teacher' ? '' : '<a class="btn" href="#">Prenota un’altra lezione</a>') : b.past ? `<p>${ERR.past}</p>` : ask ? '<button class="btn del" data-a="kill">Sì, cancella</button><button class="btn sec" data-a="manage">No, tienila</button>' : '<button class="btn" data-a="move">Sposta</button><button class="btn sec" data-a="askKill">Cancella</button>'}</div>`;
+    <div class="opts">${off ? (s.role === 'teacher' ? '' : '<a class="btn" href="#">Prenota un’altra lezione</a>') : b.past ? `<p>${ERR.past}</p>` : ask ? '<button class="btn" data-a="kill">Sì, cancella</button><button class="btn sec" data-a="manage">No, tienila</button>' : '<button class="btn" data-a="move">Sposta</button><button class="btn sec" data-a="askKill">Cancella</button>'}</div>`;
 }
 const mailNote = r => r.mailed ? 'Le email di avviso sono partite.' : 'La modifica è salvata. L’email di avviso non è ancora partita.';
 
