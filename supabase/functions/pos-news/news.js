@@ -14,7 +14,7 @@ export function parse(xml) {
 const STOP = new Set('della delle degli dello dalla nella nelle sulla sulle sono come dopo anche contro questo questa ecco cosa perché alla alle agli allo with from that this have'.split(' '));
 const words = t => new Set(t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z0-9]{4,}/g)?.filter(w => !STOP.has(w)).map(w => w.slice(0, 6)) || []);
 const same = (a, b) => { let n = 0; for (const w of a) if (b.has(w)) n++; return n >= 3 && n / Math.min(a.size, b.size) >= .5; };
-const SOFT = /oroscopo|gossip|calciomercato|serie a\b|lotto|superenalotto|meteo|offert[ae]|sconto|black friday|coupon|webinar|sponsor|diretta tv|grande fratello|sanremo|programmi tv|ricetta/i;
+const SOFT = /newsroom \||oroscopo|gossip|calciomercato|serie a\b|lotto|superenalotto|meteo|offert[ae]|sconto|black friday|coupon|webinar|sponsor|diretta tv|grande fratello|sanremo|programmi tv|ricetta/i;
 /** feeds: [{source, cat, weight, items}] → notizie senza doppioni, le più rilevanti prime. */
 export function choose(feeds, now = Date.now(), perCat = 5) {
   const groups = [];

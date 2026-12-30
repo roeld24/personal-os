@@ -2,7 +2,6 @@
 import { parse, choose } from './news.js';
 const FEEDS: [string, string, number, string][] = [
   ['ANSA', 'attualita', 3, 'https://www.ansa.it/sito/ansait_rss.xml'],
-  ['Il Post', 'attualita', 2.5, 'https://www.ilpost.it/feed/'],
   ['ANSA', 'geopolitica', 2, 'https://www.ansa.it/sito/notizie/mondo/mondo_rss.xml'],
   ['ANSA', 'geopolitica', 1.8, 'https://www.ansa.it/sito/notizie/politica/politica_rss.xml'],
   ['ANSA', 'economia', 2, 'https://www.ansa.it/sito/notizie/economia/economia_rss.xml'],
@@ -12,9 +11,9 @@ const FEEDS: [string, string, number, string][] = [
   ['AI4Business', 'ai', 1.5, 'https://www.ai4business.it/feed/'],
   ['MIT Technology Review', 'ai', 1.5, 'https://www.technologyreview.com/topic/artificial-intelligence/feed'],
   ['Cybersecurity360', 'cyber', 1.5, 'https://www.cybersecurity360.it/feed/'],
-  ['Red Hot Cyber', 'cyber', 1.5, 'https://www.redhotcyber.com/feed/'],
-  ['ANSA', 'scienza', 1.8, 'https://www.ansa.it/canale_scienza/notizie/scienza_rss.xml'],
-  ['Le Scienze', 'scienza', 1.5, 'https://www.lescienze.it/rss/all/rss2.0.xml'],
+  ['Cybersecurity Italia', 'cyber', 1.5, 'https://www.cybersecitalia.it/feed/'],
+  ['ANSA', 'scienza', 1.8, 'https://www.ansa.it/canale_scienza_tecnica/notizie/scienzaetecnica_rss.xml'],
+  ['Media INAF', 'scienza', 1.5, 'https://www.media.inaf.it/feed/'],
 ];
 const base = Deno.env.get('SUPABASE_URL')!, svc = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
