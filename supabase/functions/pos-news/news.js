@@ -16,7 +16,7 @@ const words = t => new Set(t.toLowerCase().normalize('NFD').replace(/[\u0300-\u0
 const same = (a, b) => { let n = 0; for (const w of a) if (b.has(w)) n++; return n >= 3 && n / Math.min(a.size, b.size) >= .5; };
 const SOFT = /newsroom \||oroscopo|gossip|calciomercato|serie a\b|lotto|superenalotto|meteo|offert[ae]|sconto|black friday|coupon|webinar|sponsor|diretta tv|grande fratello|sanremo|programmi tv|ricetta/i;
 /** feeds: [{source, cat, weight, items}] → notizie senza doppioni, le più rilevanti prime. */
-export function choose(feeds, now = Date.now(), perCat = 5) {
+export function choose(feeds, now = Date.now(), perCat = 5, cyber = 16) {
   const groups = [];
   for (const f of feeds) for (const [n, i] of f.items.entries()) {
     const age = (now - i.at) / 36e5; if (age > 48 || age < -2 || SOFT.test(i.title)) continue;
@@ -25,7 +25,8 @@ export function choose(feeds, now = Date.now(), perCat = 5) {
     if (!g) groups.push({ w, item, score, base: score, src: new Set([f.source]), urls: new Set([i.url]) });
     else { g.urls.add(i.url); if (!g.src.has(f.source)) { g.src.add(f.source); g.score += 2.5; } if (score > g.base) { g.base = score; g.item = { ...item, cat: g.item.cat === 'attualita' ? item.cat : g.item.cat }; } }
   }
-  const n = {}, out = groups.sort((a, b) => b.score - a.score).filter(g => (n[g.item.cat] = (n[g.item.cat] || 0) + 1) <= perCat);
+  // alla sicurezza più spazio, ma al massimo 3 notizie per testata
+  const n = {}, up = k => n[k] = (n[k] || 0) + 1, out = groups.sort((a, b) => b.score - a.score).filter(g => g.item.cat === 'cyber' ? up('c:' + g.item.source) <= 3 && up('cyber') <= cyber : up(g.item.cat) <= perCat);
   const tops = new Set(); for (const g of out) if (tops.size < 4 && !tops.has(g.item.cat)) { tops.add(g.item.cat); g.item.top = true; }
   return out.map(g => ({ ...g.item, top: !!g.item.top }));
 }

@@ -191,3 +191,10 @@ fieldset{border:0;padding:0;margin:0}
 .tags{margin:4px 0;display:flex;flex-wrap:wrap;gap:6px}
 .tag{background:var(--tag);color:var(--tag-ink);font-size:13px;font-weight:600;padding:2px 9px}
 .moods li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px}
+.tip-card{gap:10px}
+.tip-card h3{font:800 22px/1.1 var(--display)}
+.tip-card p{color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.tip-card .btn{align-self:flex-start;margin-top:auto}
+.code{display:flex;align-items:center;background:var(--bg)}
+.code code{flex:1;padding:10px 12px;font:13px/1.5 ui-monospace,Consolas,"Roboto Mono",monospace;overflow-wrap:anywhere;white-space:pre-wrap;color:var(--acid)}
+.code .icon{flex:none;align-self:stretch}

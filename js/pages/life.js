@@ -54,7 +54,7 @@ export function knowledge(st) {
 }
 
 export function news(st) {
-  const n = latestNews(), c = st.nws || 'tutte', old = n && Date.now() - new Date(n.updatedAt) > 30 * 36e5, x = n ? n.items.filter(i => c === 'tutte' || i.cat === c) : [], top = x.filter(i => i.top), rest = x.filter(i => !i.top), can = st.canSearch;
+  const n = latestNews(), c = st.nws || 'tutte', old = n && Date.now() - new Date(n.updatedAt) > 30 * 36e5, x = n ? n.items.filter((i, k, a) => c === 'tutte' ? i.cat !== 'cyber' || a.slice(0, k).filter(y => y.cat === 'cyber').length < 4 : i.cat === c) : [], top = x.filter(i => i.top), rest = x.filter(i => !i.top), can = st.canSearch;
   return h`${head('News', n ? `Aggiornate ${new Date(n.updatedAt).toLocaleString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` : '', can ? h`<button class="btn" data-a="news"${st.newsBusy ? h` disabled` : ''}>${ic('refresh')}${st.newsBusy ? 'Cerco le notizie…' : 'Aggiorna ora'}</button>` : '')}
   ${old ? h`<p class="banner">L’ultimo aggiornamento ha più di un giorno. Le notizie qui sotto potrebbero essere superate.</p>` : ''}${tabs('nws', c, [['tutte', 'Tutte'], ...Object.entries(NCAT)])}
   ${x.length ? h`<div class="grid">${top.length ? card('In evidenza', h`<div class="stack">${top.map((i, k) => newsItem(i, k === 0))}</div>`, { cls: 'c12' }) : ''}</div><div class="newsgrid">${rest.map(i => h`<section class="card">${newsItem(i)}</section>`)}</div>` : card('Nessuna notizia', h`<p class="muted">${n ? 'In questa categoria oggi non c’è nulla di rilevante.' : 'La prima edizione non è ancora arrivata.'}</p>`, { cls: '' })}`;

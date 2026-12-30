@@ -4,6 +4,7 @@ import * as L from '../logic.js';
 import { card, addBtn, empty, bar, check, kpi } from '../ui.js';
 import { quoteOf } from '../quotes.js';
 import { taskRow, goalMini, newsItem, habitBtn, moodIcon, latestNews, actTags } from './parts.js';
+import { homePill } from './cyber.js';
 import { scene } from '../scene.js';
 
 const greet = () => { const x = new Date().getHours(); return x < 5 ? 'Ancora in piedi' : x < 13 ? 'Buongiorno' : x < 18 ? 'Buon pomeriggio' : 'Buonasera'; };
@@ -31,6 +32,7 @@ export default function home() {
     ${card('Finanze', accs.length || f.tx.length ? h`<div><span class="muted small">Patrimonio totale</span><div class="num xl">${money(L.netWorth(), 0)}</div></div><div class="row wrap" style="gap:22px;margin-top:auto"><div><span class="muted small">Entrate del mese</span><div class="num pos" style="font-size:24px">${money(f.in, 0)}</div></div><div><span class="muted small">Uscite del mese</span><div class="num neg" style="font-size:24px">${money(f.out, 0)}</div></div><div><span class="muted small">Risparmio</span><div class="num" style="font-size:24px">${money(f.save, 0)}</div></div></div>` : empty('Aggiungi il primo conto con il saldo attuale: il patrimonio si calcola da solo.', 'accounts', 'Conto'), { cls: 'c5 hot', act: h`<a class="small" href="#finanze">Apri</a>` })}
     ${card('Notizie del giorno', news ? h`<div class="stack">${news.items.filter(x => x.top).concat(news.items.filter(x => !x.top)).slice(0, 4).map((x, i) => newsItem(x, i === 0))}</div>` : h`<p class="muted">Le notizie arrivano ogni mattina. Puoi anche cercarle subito dalla pagina News.</p>`, { cls: 'c8', act: h`<a class="small" href="#news">Tutte</a>` })}
     ${card('I tuoi progressi', h`<div class="stack" style="gap:16px"><div><span class="muted small">Punti questa settimana</span><div class="num xl pos">${L.weekPoints(monday(t))}</div></div><div class="row" style="gap:26px"><div><span class="muted small">Attività chiuse</span><div class="num">${done}</div></div><div><span class="muted small">Allenamenti</span><div class="num">${all('workouts').filter(x => x.date >= monday(t)).length}</div></div>${w ? h`<div><span class="muted small">Peso</span><div class="num">${String(w.y).replace('.', ',')}</div></div>` : ''}</div></div><a href="#recap" class="small" style="margin-top:auto">Apri il recap settimanale</a>`, { cls: 'c4' })}
+    ${homePill()}
   </div>`;
 }
 export const tick = () => { const c = document.getElementById('clock'); if (c) c.textContent = nowTime(); };

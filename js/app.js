@@ -13,12 +13,14 @@ import finanze from './pages/finance.js';
 import salute from './pages/health.js';
 import { abitudini, obiettivi, statistiche, recap, archivio } from './pages/growth.js';
 import { carriera, personale, digitale, diario, knowledge, news, impostazioni } from './pages/life.js';
+import cyber from './pages/cyber.js';
+import { PILLS } from './pills.js';
 import ripetizioni from './pages/ripetizioni.js';
 import { moodIcon, MOODS, NCAT } from './pages/parts.js';
 
 const NAV = [['home', 'Home', 'home', home], ['planner', 'Planner', 'cal', planner], ['abitudini', 'Abitudini', 'bolt', abitudini], ['obiettivi', 'Obiettivi', 'target', obiettivi], 0,
   ['finanze', 'Finanze', 'wallet', finanze], ['salute', 'Salute', 'heart', salute], ['carriera', 'Studio e carriera', 'cap', carriera], ['ripetizioni', 'Ripetizioni', 'user', ripetizioni], 0,
-  ['diario', 'Diario', 'note', diario], ['knowledge', 'Knowledge', 'book', knowledge], ['personale', 'Vita personale', 'user', personale], ['viaggi', 'Viaggi', 'plane', 'https://roeld24.github.io/Travel_quest/'], ['digitale', 'Vita digitale', 'chip', digitale], ['news', 'News', 'news', news], 0,
+  ['diario', 'Diario', 'note', diario], ['knowledge', 'Knowledge', 'book', knowledge], ['personale', 'Vita personale', 'user', personale], ['viaggi', 'Viaggi', 'plane', 'https://roeld24.github.io/Travel_quest/'], ['digitale', 'Vita digitale', 'chip', digitale], ['news', 'News', 'news', news], ['cyber', 'Cybersecurity', 'shield', cyber], 0,
   ['recap', 'Recap settimanale', 'review', recap], ['statistiche', 'Statistiche', 'stats', statistiche], ['archivio', 'Archivio', 'box', archivio], ['impostazioni', 'Impostazioni', 'gear', impostazioni]];
 const ext = n => typeof n[3] === 'string'; // voce che apre un altro sito
 const PAGES = Object.fromEntries(NAV.filter(n => n && !ext(n)).map(n => [n[0], n]));
@@ -64,6 +66,9 @@ act.step = d => { const g = S.get('goals', d.id); S.save('goals', d.id, { progre
 act.reach = async d => { if (await S.save('goals', d.id, { status: 'raggiunto', doneAt: today() })) toast('Obiettivo raggiunto!'); };
 act.did = d => { const x = S.get('lists', d.id); S.save('lists', d.id, { done: !x.done }); };
 act.read = d => S.save('books', d.id, d.v === 'letto' ? { status: 'letto', finished: today() } : { status: d.v }).then(ok => { if (ok && d.v === 'letto') edit('books', d.id); });
+act.pill = d => { const on = L.settings().pills?.[d.id]; S.save('settings', 'main', { pills: { [d.id]: on ? null : today() } }); };
+act.copy = async d => { try { await navigator.clipboard.writeText(d.v); toast('Copiato'); } catch { toast('Copia non riuscita: seleziona il testo a mano.', { bad: true }); } };
+act.openPill = d => { close(); setSt({ cyb: 'pillole', pcat: 'tutte', pq: d.v }); location.hash = 'cyber'; };
 act.backup = d => { S.save('digital', d.id, { last: today() }); toast('Backup segnato come fatto'); };
 act.post = async d => { const r = S.get('recurring', d.id); if (await L.postRecurring(r, r.next)) toast('Movimento registrato'); };
 act.postpone = async d => { const e = addDays(d.w, 6), to = addDays(monday(today()), 7), x = S.live('tasks').filter(t => (!t.repeat || t.repeat === 'no') && t.status !== 'fatto' && t.date && t.date <= e), was = x.map(t => [t.id, t.date]);
@@ -118,6 +123,7 @@ act.search = () => {
     for (const n of NAV) if (n && (!q || n[1].toLowerCase().includes(q))) out.push(h`<li><span class="muted">${ic(n[2])}</span><a class="t" ${ext(n) ? h`href="${n[3]}" target="_blank" rel="noopener"` : h`href="#${n[0]}" data-a="go" data-v="${n[0]}"`} style="color:inherit;text-decoration:none">${n[1]}</a><small class="muted">Sezione</small></li>`);
     if (q) { for (const c in T) for (const x of S.all(c)) { const s = Object.values(x).filter(v => typeof v === 'string').join(' ').toLowerCase() + ' ' + (x.subs || x.milestones || []).map(m => m.t).join(' ').toLowerCase() + (c === 'tx' ? ' ' + String(x.amount).replace('.', ',') : ''); if (s.includes(q)) out.push(h`<li><span class="muted">${ic(T[c].icon)}</span><button class="t" data-a="edit" data-col="${c}" data-id="${x.id}">${x.title || x.name || x.note || x.body?.split('\n')[0] || x.cat}</button><small class="muted">${T[c].name}${x.archived ? ', archivio' : ''}</small></li>`); }
       for (const x of S.all('days')) if (`${x.did || ''} ${x.felt || ''} ${(x.acts || []).join(' ')}`.toLowerCase().includes(q)) out.push(h`<li><span class="muted">${ic('note')}</span><button class="t" data-a="recap" data-d="${x.id}">${(x.did || x.felt || x.acts.join(', ')).slice(0, 80)}</button><small class="muted">Diario, ${rel(x.id)}</small></li>`);
+      for (const p of PILLS) if (`${p.title} ${p.code}`.toLowerCase().includes(q)) out.push(h`<li><span class="muted">${ic('shield')}</span><button class="t" data-a="openPill" data-v="${p.title}">${p.title}</button><small class="muted">Pillola</small></li>`);
       for (const w of S.all('workouts')) if (`${w.title} ${w.ex.map(e => e.name).join(' ')}`.toLowerCase().includes(q)) out.push(h`<li><span class="muted">${ic('gym')}</span><button class="t" data-a="workout" data-id="${w.id}">${w.title}</button><small class="muted">${rel(w.date)}</small></li>`); }
     $('#gr').innerHTML = String(out.length ? h`<ul class="list">${out.slice(0, 60)}</ul>` : h`<p class="muted">Nessun risultato per “${q}”.</p>`); };
   $('#gs').oninput = run; $('#gs').onkeydown = e => { if (e.key === 'Enter') $('#gr .t')?.click(); }; run(); $('#gs').focus();

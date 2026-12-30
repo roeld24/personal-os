@@ -12,6 +12,11 @@ const FEEDS: [string, string, number, string][] = [
   ['MIT Technology Review', 'ai', 1.5, 'https://www.technologyreview.com/topic/artificial-intelligence/feed'],
   ['Cybersecurity360', 'cyber', 1.5, 'https://www.cybersecurity360.it/feed/'],
   ['Cybersecurity Italia', 'cyber', 1.5, 'https://www.cybersecitalia.it/feed/'],
+  ['ACN', 'cyber', 1.3, 'https://www.acn.gov.it/portale/feedrss/-/journal/rss/20119/723192'],
+  ['CERT-AGID', 'cyber', 1.6, 'https://cert-agid.gov.it/feed/'],
+  ['Insicurezza Digitale', 'cyber', 1.4, 'https://www.insicurezzadigitale.com/feed/'],
+  ['The Hacker News (EN)', 'cyber', 1.4, 'https://feeds.feedburner.com/TheHackersNews'],
+  ['BleepingComputer (EN)', 'cyber', 1.4, 'https://www.bleepingcomputer.com/feed/'],
   ['ANSA', 'scienza', 1.8, 'https://www.ansa.it/canale_scienza_tecnica/notizie/scienzaetecnica_rss.xml'],
   ['Media INAF', 'scienza', 1.5, 'https://www.media.inaf.it/feed/'],
 ];
