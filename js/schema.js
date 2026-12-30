@@ -12,9 +12,10 @@ const keepDone = (lines, old) => lines.map(t => ({ t, done: !!old?.find(x => x.t
 export const GOAL_CATS = ['personale', 'universitario', 'professionale', 'economico', 'fitness'];
 export const CAREER = { esame: 'Esami', progetto: 'Progetti', tesi: 'Tesi', corso: 'Corsi', certificazione: 'Certificazioni', competenza: 'Competenze', lingua: 'Lingue', candidatura: 'Candidature', documento: 'CV e portfolio' };
 export const CSTATE = { candidatura: ['da inviare', 'inviata', 'colloquio', 'offerta', 'rifiutata'], esame: ['da preparare', 'in studio', 'superato', 'non superato'], def: ['da iniziare', 'in corso', 'completato'] };
-export const LISTS = { film: 'Film', serie: 'Serie TV', musica: 'Musica', ristorante: 'Ristoranti', regalo: 'Regali', altro: 'Altre liste' };
+const OLD = { musica: 'Musica', ristorante: 'Ristoranti', regalo: 'Regali', altro: 'Altre liste' };
+/** Liste di Vita personale: due fisse, quelle create dall’utente (settings/main.lists) e i vecchi tipi solo se contengono qualcosa. */
+export const lists = () => ({ film: 'Film', serie: 'Serie TV', ...Object.fromEntries(Object.entries(L.settings().lists || {}).filter(([, v]) => v?.name).map(([k, v]) => [k, v.name])), ...Object.fromEntries(Object.entries(OLD).filter(([k]) => S.live('lists').some(x => x.type === k))) });
 export const DIGITAL = { dispositivo: 'Dispositivi', servizio: 'Servizi', repo: 'Repository', dominio: 'Domini e siti', licenza: 'Licenze', backup: 'Backup' };
-export const NOTES = { nota: 'Note veloci', idea: 'Idee', riflessione: 'Riflessioni', decisione: 'Decisioni', appunto: 'Appunti', link: 'Link', documento: 'Documenti' };
 const pairs = o => Object.entries(o).map(([k, v]) => [k, v]);
 const ONE = { esame: 'Esame', progetto: 'Progetto', tesi: 'Tesi', corso: 'Corso', certificazione: 'Certificazione', competenza: 'Competenza', lingua: 'Lingua', candidatura: 'Candidatura', documento: 'CV / portfolio' };
 
@@ -71,10 +72,10 @@ export const T = {
     { k: 'milestones', l: 'Milestone, una per riga', t: 'lines', when: v => ['progetto', 'tesi', 'corso', 'certificazione', 'esame'].includes(v.type), adv: !v.id }, { k: 'org', l: 'Azienda o ente', adv: 1 }, { k: 'link', l: 'Link', t: 'url', adv: 1 }, { k: 'notes', l: 'Note', t: 'area', adv: 1 }],
     def: () => ({ type: 'esame' }), show: v => ({ status: (CSTATE[v.type] || CSTATE.def)[0], ...v }), pre: (v, old) => { v.milestones = keepDone(v.milestones, old?.milestones); return v; },
     onInput: (el, last) => { const ty = el.elements.type.value; if (ty !== last.type) { last.type = ty; el.elements.status.innerHTML = String(h`${(CSTATE[ty] || CSTATE.def).map(s => h`<option value="${s}">${s[0].toUpperCase() + s.slice(1)}</option>`)}`); } } },
-  lists: { name: 'Lista personale', icon: 'film', fields: () => [
-    { k: 'type', l: 'Lista', t: 'chips', o: [['film', 'Film'], ['serie', 'Serie TV'], ['musica', 'Musica'], ['ristorante', 'Ristorante'], ['regalo', 'Regalo'], ['altro', 'Altro']] }, { k: 'title', l: 'Titolo', req: 1 },
-    { k: 'at', l: 'A che punto sei', ph: 'Es. S2 E4', when: v => v.type === 'serie' }, { k: 'person', l: 'Per chi', when: v => v.type === 'regalo' }, { k: 'group', l: 'Nome della lista', when: v => v.type === 'altro', ph: 'Es. Posti da visitare' },
-    { k: 'rating', l: 'Voto', t: 'select', o: [['', 'Nessuno'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']], adv: 1, half: 1 }, { k: 'price', l: 'Prezzo', t: 'num', adv: 1, half: 1, when: v => v.type === 'regalo' }, { k: 'link', l: 'Link', t: 'url', adv: 1 }, { k: 'notes', l: 'Note', t: 'area', adv: 1 }],
+  lists: { name: 'Voce di una lista', icon: 'film', fields: v => [
+    { k: 'title', l: 'Titolo', req: 1 }, { k: 'type', l: 'Lista', t: 'chips', o: Object.entries(lists()) },
+    { k: 's', l: 'Stagione', t: 'num', half: 1, when: v => v.type === 'serie' }, { k: 'e', l: 'Ultimo episodio visto', t: 'num', half: 1, when: v => v.type === 'serie' }, { k: 'person', l: 'Per chi', when: v => v.type === 'regalo' },
+    { k: 'rating', l: 'Voto', t: 'select', o: [['', 'Nessuno'], ['1', '★'], ['2', '★★'], ['3', '★★★'], ['4', '★★★★'], ['5', '★★★★★']], half: 1, adv: !v.done }, { k: 'price', l: 'Prezzo', t: 'num', adv: 1, half: 1, when: v => v.type === 'regalo' }, { k: 'link', l: 'Link', t: 'url', adv: 1 }, { k: 'notes', l: 'Note', t: 'area', adv: 1 }],
     def: () => ({ type: 'film' }) },
   digital: { name: 'Vita digitale', icon: 'chip', fields: () => [
     { k: 'type', l: 'Tipo', t: 'chips', o: [['dispositivo', 'Dispositivo'], ['servizio', 'Servizio'], ['repo', 'Repository'], ['dominio', 'Dominio'], ['licenza', 'Licenza'], ['backup', 'Backup']] }, { k: 'title', l: 'Nome', req: 1, hint: 'Non scrivere qui password o chiavi' },

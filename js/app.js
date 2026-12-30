@@ -6,13 +6,13 @@ import { act, toast, modal, close, dhead, form, dlg, openForm, check } from './u
 import { fn, signOut } from './api.js';
 import { gate } from './login.js';
 import { mountCharts, showTip, hideTip } from './charts.js';
-import { T, edit } from './schema.js';
+import { T, edit, lists } from './schema.js';
 import home, { tick } from './pages/home.js';
 import planner from './pages/planner.js';
 import finanze from './pages/finance.js';
 import salute from './pages/health.js';
 import { abitudini, obiettivi, statistiche, recap, archivio } from './pages/growth.js';
-import { carriera, personale, digitale, diario, knowledge, news, impostazioni } from './pages/life.js';
+import { carriera, personale, digitale, diario, news, impostazioni } from './pages/life.js';
 import cyber from './pages/cyber.js';
 import { PILLS } from './pills.js';
 import ripetizioni from './pages/ripetizioni.js';
@@ -20,13 +20,13 @@ import { moodIcon, MOODS, NCAT } from './pages/parts.js';
 
 const NAV = [['home', 'Home', 'home', home], ['planner', 'Planner', 'cal', planner], ['abitudini', 'Abitudini', 'bolt', abitudini], ['obiettivi', 'Obiettivi', 'target', obiettivi], 0,
   ['finanze', 'Finanze', 'wallet', finanze], ['salute', 'Salute', 'heart', salute], ['carriera', 'Studio e carriera', 'cap', carriera], ['ripetizioni', 'Ripetizioni', 'user', ripetizioni], 0,
-  ['diario', 'Diario', 'note', diario], ['knowledge', 'Knowledge', 'book', knowledge], ['personale', 'Vita personale', 'user', personale], ['viaggi', 'Viaggi', 'plane', 'https://roeld24.github.io/Travel_quest/'], ['digitale', 'Vita digitale', 'chip', digitale], ['news', 'News', 'news', news], ['cyber', 'Cybersecurity', 'shield', cyber], 0,
+  ['diario', 'Diario', 'note', diario], ['personale', 'Vita personale', 'book', personale], ['viaggi', 'Viaggi', 'plane', 'https://roeld24.github.io/Travel_quest/'], ['digitale', 'Vita digitale', 'chip', digitale], ['news', 'News', 'news', news], ['cyber', 'Cybersecurity', 'shield', cyber], 0,
   ['recap', 'Recap settimanale', 'review', recap], ['statistiche', 'Statistiche', 'stats', statistiche], ['archivio', 'Archivio', 'box', archivio], ['impostazioni', 'Impostazioni', 'gear', impostazioni]];
 const ext = n => typeof n[3] === 'string'; // voce che apre un altro sito
 const PAGES = Object.fromEntries(NAV.filter(n => n && !ext(n)).map(n => [n[0], n]));
 const st = {};           // stato dell'interfaccia: schede, filtri, mese scelto
 let page = 'home', lastPage = '', dayShown = today();
-const route = () => PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'home';
+const route = () => location.hash === '#knowledge' ? 'personale' : PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'home';
 
 // ---- render
 function render() {
@@ -36,7 +36,7 @@ function render() {
   let html;
   try { html = wait && !S.status.error ? h`<p class="boot">Carico i tuoi dati…</p>` : PAGES[page][3](st); } catch (e) { console.error(e); html = h`<p class="banner">Questa pagina ha avuto un problema. I tuoi dati sono al sicuro: prova a cambiare sezione.</p>`; }
   v.innerHTML = String(h`<div class="page ${fresh ? 'in' : ''}">${S.status.error ? h`<p class="banner">${S.status.error}</p>` : ''}${html}</div>`);
-  v.scrollTop = fresh ? 0 : top; mountCharts(v); hideTip();
+  v.scrollTop = fresh ? 0 : top; for (const b of v.querySelectorAll('.tabs [aria-pressed=true]')) { const t = b.parentElement; t.scrollLeft = b.offsetLeft - t.offsetLeft + b.offsetWidth - t.clientWidth + 24; } mountCharts(v); hideTip();
   if (keep) { const e = document.getElementById(keep.id); if (e) { e.focus(); try { e.setSelectionRange(keep.s, keep.s); } catch { /* non testuale */ } } }
   if (fresh) { lastPage = page; shell(); } else bell();
 }
@@ -65,6 +65,12 @@ act.sub = d => { const x = S.get(d.col, d.id); if (x) S.save(d.col, d.id, { [d.f
 act.step = d => { const g = S.get('goals', d.id); S.save('goals', d.id, { progress: Math.max(0, Math.min(100, (+g.progress || 0) + +d.v)) }); };
 act.reach = async d => { if (await S.save('goals', d.id, { status: 'raggiunto', doneAt: today() })) toast('Obiettivo raggiunto!'); };
 act.did = d => { const x = S.get('lists', d.id); S.save('lists', d.id, { done: !x.done }); };
+act.ep = d => { const x = S.get('lists', d.id); if (x) S.save('lists', d.id, { s: +x.s || 1, e: (+x.e || 0) + 1 }); };
+/** Crea, rinomina o elimina una lista personale. */
+act.list = d => { const old = d.id && L.settings().lists?.[d.id]; form({ title: old ? 'Modifica lista' : 'Nuova lista', value: old || {}, cta: old ? 'Salva' : 'Crea lista', fields: [{ k: 'name', l: 'Nome', req: 1, ph: 'Es. Videogiochi, Posti da vedere, Musica' }],
+  save: async x => { const name = cap(x.name.trim().slice(0, 40)), id = d.id || 'l' + uid(); if (Object.entries({ libri: 'Libri', ...lists() }).some(([k, n]) => k !== id && n.toLowerCase() === name.toLowerCase())) return 'Hai già una lista con questo nome.'; if (!await S.save('settings', 'main', { lists: { [id]: { name } } })) return 'Non salvato, riprova.'; setSt({ per: id }); toast(old ? 'Lista rinominata' : 'Lista creata'); },
+  del: old && (async () => { const items = S.all('lists').filter(x => x.type === d.id), n = items.length; if (!await S.save('settings', 'main', { lists: { [d.id]: null } })) return; for (const x of items) await S.remove('lists', x.id); setSt({ per: 'libri' });
+    toast(`Lista eliminata${n ? n === 1 ? ' con 1 voce' : ` con ${n} voci` : ''}`, { undo: async () => { await S.save('settings', 'main', { lists: { [d.id]: old } }); for (const x of items) await S.restore('lists', x); setSt({ per: d.id }); } }); }) }); };
 act.read = d => S.save('books', d.id, d.v === 'letto' ? { status: 'letto', finished: today() } : { status: d.v }).then(ok => { if (ok && d.v === 'letto') edit('books', d.id); });
 act.pill = d => { const on = L.settings().pills?.[d.id]; S.save('settings', 'main', { pills: { [d.id]: on ? null : today() } }); };
 act.copy = async d => { try { await navigator.clipboard.writeText(d.v); toast('Copiato'); } catch { toast('Copia non riuscita: seleziona il testo a mano.', { bad: true }); } };
@@ -74,7 +80,7 @@ act.post = async d => { const r = S.get('recurring', d.id); if (await L.postRecu
 act.postpone = async d => { const e = addDays(d.w, 6), to = addDays(monday(today()), 7), x = S.live('tasks').filter(t => (!t.repeat || t.repeat === 'no') && t.status !== 'fatto' && t.date && t.date <= e), was = x.map(t => [t.id, t.date]);
   for (const t of x) await S.save('tasks', t.id, { date: to }); toast(`${x.length} attività spostate a ${fdl(to)}`, { undo: () => was.forEach(([id, date]) => S.save('tasks', id, { date })) }); };
 
-act.menuAdd = () => modal(h`<div>${dhead('Aggiungi')}<div class="db"><div class="pick">${[...['tasks', 'tx', 'events', 'notes', 'goals', 'habits', 'books', 'lists', 'career', 'recurring', 'accounts', 'digital'].map(c => h`<button data-a="add" data-col="${c}">${ic(T[c].icon)}${c === 'tx' ? 'Spesa o entrata' : T[c].name}</button>`), h`<button data-a="recap">${ic('m4')}Recap di oggi</button>`, h`<button data-a="weigh">${ic('scale')}Peso e girovita</button>`]}</div></div></div>`);
+act.menuAdd = () => modal(h`<div>${dhead('Aggiungi')}<div class="db"><div class="pick">${[...['tasks', 'tx', 'events', 'goals', 'habits', 'books', 'lists', 'career', 'recurring', 'accounts', 'digital'].map(c => h`<button data-a="add" data-col="${c}">${ic(T[c].icon)}${c === 'tx' ? 'Spesa o entrata' : T[c].name}</button>`), h`<button data-a="recap">${ic('m4')}Recap di oggi</button>`, h`<button data-a="weigh">${ic('scale')}Peso e girovita</button>`]}</div></div></div>`);
 act.bell = () => { const r = L.reminders(); modal(h`<div>${dhead('Promemoria')}<div class="db">${r.length ? h`<ul class="list">${r.map(x => h`<li><i class="dot" style="--c:${x.tone === 'late' ? 'var(--pink)' : 'var(--acid)'}"></i><button class="t" data-a="edit" data-col="${x.col}" data-id="${x.id}">${x.text}</button><time class="${x.tone === 'late' ? 'neg' : ''}">${x.tone === 'late' ? 'in ritardo, ' : ''}${rel(x.when)}</time></li>`)}</ul>` : h`<p class="muted">Nessuna scadenza vicina.</p>`}</div></div>`); };
 
 // ---- moduli giornalieri
