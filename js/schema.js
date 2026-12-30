@@ -44,8 +44,8 @@ export const T = {
     pre: (v, old) => { v.subs = keepDone(v.subs, old?.subs); v.progress = Math.max(0, Math.min(100, v.progress || 0)); v.doneAt = v.status === 'raggiunto' ? old?.doneAt || today() : ''; return v; } },
   habits: { name: 'Abitudine', icon: 'bolt', fields: () => [
     { k: 'title', l: 'Abitudine', req: 1, ph: 'Es. Leggere 20 minuti' }, { k: 'points', l: 'Punti', t: 'chips', o: [['5', '5'], ['10', '10'], ['15', '15'], ['20', '20'], ['30', '30']] },
-    { k: 'days', l: 'In quali giorni', t: 'days', hint: 'Nessuno selezionato = ogni giorno' }, { k: 'auto', l: 'Si completa da sola quando registro un allenamento', t: 'check', adv: 1 }],
-    def: () => ({ points: '10' }), show: v => ({ ...v, points: String(v.points), auto: v.auto === 'workout' }), pre: v => ({ ...v, points: +v.points || 10, auto: v.auto ? 'workout' : '' }) },
+    { k: 'days', l: 'In quali giorni', t: 'days', hint: 'Nessuno selezionato = ogni giorno' }],
+    def: () => ({ points: '10' }), show: v => ({ ...v, points: String(v.points) }), pre: v => ({ ...v, points: +v.points || 10 }) },
   tx: { name: 'Movimento', icon: 'card', fields: () => [
     { k: 'kind', l: 'Tipo', t: 'chips', o: v => v.kind === 'adj' ? [['adj', 'Rettifica saldo']] : [['out', 'Spesa'], ['in', 'Entrata'], ['transfer', 'Trasferimento']] }, { k: 'amount', l: 'Importo', t: 'num', req: 1, half: 1, ph: '0,00' }, { k: 'date', l: 'Data', t: 'date', req: 1, half: 1 },
     { k: 'note', l: 'Descrizione', ph: 'Es. Pizza con amici' },
@@ -63,9 +63,6 @@ export const T = {
     { k: 'next', l: 'Prossima data', t: 'date', req: 1, half: 1 }, { k: 'account', l: 'Conto', t: 'select', o: () => [['', 'Nessun conto'], ...accts()], half: 1 },
     { k: 'auto', l: 'Registra il movimento da solo alla scadenza', t: 'check' }, { k: 'digital', l: 'È un abbonamento digitale', t: 'check' }, { k: 'cat', l: 'Categoria', t: 'select', o: () => [...new Set([...L.CATS, ...L.CATS_IN])].map(c => [c, c]), adv: 1 }],
     def: () => ({ kind: 'out', cycle: 'monthly', next: today(), auto: true, account: lastAcc(), cat: 'Abbonamenti' }), pre: (v, old) => { if (!(v.amount > 0)) return 'L’importo deve essere maggiore di zero.'; if (!old && v.kind === 'in' && v.cat === 'Abbonamenti') v.cat = /stipend|salar/i.test(v.title) ? 'Stipendio' : 'Altro'; if (v.next !== old?.next) v.anchor = +v.next.slice(8); return v; } },
-  routines: { name: 'Scheda palestra', icon: 'gym', fields: () => [
-    { k: 'title', l: 'Nome', req: 1, ph: 'Es. Push, Gambe, Full body A' }, { k: 'ex', l: 'Esercizi, uno per riga', t: 'lines', rows: 8, req: 1, ph: 'Panca piana 4x8 60\nSquat 5x5 80\nTrazioni 3x10', hint: 'Nome, serie x ripetizioni, peso in kg', show: a => a.map(L.exLine).join('\n') }, { k: 'days', l: 'Giorni', t: 'days' }],
-    def: () => ({}), pre: v => { if (!v.ex.length) return 'Aggiungi almeno un esercizio.'; v.ex = v.ex.map(L.parseExercise); return v; } },
   career: { name: 'Studio e carriera', icon: 'cap', fields: v => [
     { k: 'type', l: 'Tipo', t: 'select', o: pairs(ONE) }, { k: 'title', l: 'Titolo', req: 1, ph: 'Es. Analisi 2, AWS Cloud Practitioner' },
     { k: 'date', l: 'Data o scadenza', t: 'date', half: 1, when: v => !['competenza', 'lingua', 'documento'].includes(v.type) }, { k: 'level', l: 'Livello', half: 1, ph: 'Es. B2, intermedio', when: v => ['competenza', 'lingua'].includes(v.type) },
@@ -99,7 +96,7 @@ export function edit(col, id, preset = {}, draft) {
   const t = T[col], old = id && S.get(col, id); if (!t || id && !old) return;
   let v = { ...(old ? {} : t.def()), ...preset, ...old, id }; if (t.show) v = t.show(v);
   const base = { ...v, ...draft }, fields = t.fields(v), last = { type: v.type };
-  if (draft) for (const f of fields) if (f.t === 'lines') base[f.k] = f.k === 'ex' ? draft[f.k].map(L.parseExercise) : draft[f.k].map(x => ({ t: x }));
+  if (draft) for (const f of fields) if (f.t === 'lines') base[f.k] = draft[f.k].map(x => ({ t: x }));
   form({ title: old ? (old.title || old.name || t.name) : t.name, fields, value: base, dirty: !!draft, key: { col, id, preset },
     hint: (t.hint || t.onInput) && ((x, el) => { t.onInput?.(el, last); return t.hint?.(x); }),
     save: async x => { const r = t.pre ? t.pre(x, old) : x; if (typeof r === 'string') return r;

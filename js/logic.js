@@ -55,7 +55,7 @@ export function agenda(d) {
 
 // ---- abitudini e punti
 export const habitDue = (h, d) => !h.days?.length || h.days.includes(dow(d));
-export const habitDone = (h, d) => day(d).habits?.[h.id] ?? (h.auto === 'workout' && all('workouts').some(w => w.date === d));
+export const habitDone = (h, d) => day(d).habits?.[h.id] ?? false;
 export const toggleHabit = (h, d = today()) => save('days', d, { habits: { [h.id]: !habitDone(h, d) } });
 export const taskPoints = t => t.priority === 'alta' ? 10 : 5;
 export const pointsOn = d => sum(all('habits').filter(h => habitDone(h, d)), h => h.points) + sum(doneBetween(d, d), taskPoints) + (day(d).did || day(d).felt || day(d).acts?.length ? 5 : 0);
@@ -65,7 +65,7 @@ export function streak(h) {
   return n;
 }
 export function activeDays() {
-  const s = new Set(all('days').map(x => x.id)); all('workouts').forEach(w => s.add(w.date)); doneBetween('0000', '9999').forEach(t => s.add(t.on)); return [...s].sort();
+  const s = new Set(all('days').map(x => x.id)); doneBetween('0000', '9999').forEach(t => s.add(t.on)); return [...s].sort();
 }
 export const totalPoints = () => sum(activeDays(), pointsOn);
 /** Livello n richiede 100·n·(n+1)/2 punti. */
@@ -120,10 +120,11 @@ export const savedFor = g => { const a = g.account && get('accounts', g.account)
 export const msProgress = c => c.milestones?.length ? Math.round(100 * c.milestones.filter(m => m.done).length / c.milestones.length) : null;
 
 // ---- salute
-/** Stato del collegamento con il telefono. */
-export let phone = null; export const setPhone = x => { phone = x; };
-export const METRICS = { weight: ['Peso', 'kg'], waist: ['Girovita', 'cm'], chest: ['Petto', 'cm'], arm: ['Braccio', 'cm'], hips: ['Fianchi', 'cm'], thigh: ['Coscia', 'cm'], steps: ['Passi', ''], sleep: ['Sonno', 'ore'], kcal: ['Calorie', 'kcal'], prot: ['Proteine', 'g'], carb: ['Carboidrati', 'g'], fat: ['Grassi', 'g'] };
-export const LIMITS = { weight: [25, 350], waist: [35, 250], sleep: [0, 24], steps: [0, 150000], kcal: [0, 20000] };
+/** Tre domande al giorno, salvate come le abitudini con lo stesso id: valgono anche in Home e nei punti. */
+export const HEALTH = [['dieta', 'Dieta', 'Hai rispettato la dieta?'], ['palestra', 'Allenamento', 'Hai fatto allenamento?'], ['passi', 'Passi', 'Hai fatto i tuoi passi?']];
+export const trained = (from = '', to = '9999') => all('days').filter(d => d.id >= from && d.id <= to && d.habits?.palestra).length;
+export const METRICS = { weight: ['Peso', 'kg'], waist: ['Girovita', 'cm'] };
+export const LIMITS = { weight: [25, 350], waist: [35, 250] };
 export const series = (k, from = '') => all('days').filter(d => d[k] != null && d[k] !== '' && d.id >= from).sort(by(d => d.id)).map(d => ({ x: d.id, y: +d[k] }));
 export const last = k => series(k).pop();
 export function weighInDue() {
@@ -134,9 +135,6 @@ export function weighInDue() {
   if (sunday !== today() && !all('days').some(d => d.id < sunday)) return false;
   return !(all('days').some(d => d.id >= sunday && d.weight) && all('days').some(d => d.id >= sunday && d.waist));
 }
-export const exercises = () => [...new Set(all('workouts').flatMap(w => (w.ex || []).map(e => e.name)))].sort();
-export const lift = name => all('workouts').filter(w => w.ex?.some(e => e.name === name)).sort(by(w => w.date)).map(w => ({ x: w.date, y: Math.max(0, ...w.ex.filter(e => e.name === name).flatMap(e => e.sets.map(s => +s.w || 0))) }));
-export const lastSets = name => all('workouts').sort(by(w => w.date)).flatMap(w => w.ex || []).filter(e => e.name === name).pop()?.sets;
 
 // ---- promemoria
 export function reminders() {
@@ -164,8 +162,6 @@ export function parseTask(s) {
   o.title = x.replace(/\s+/g, ' ').trim(); return o;
 }
 /** Una riga per esercizio: "Panca piana 4x8 60" */
-export const parseExercise = l => { const m = l.trim().match(/^(.*?)\s+(\d+)\s*[x×]\s*(\d+)(?:\s*(?:@|a|da)?\s*([\d.,]+)\s*(?:kg)?)?$/i); return m ? { name: m[1].trim(), sets: +m[2], reps: +m[3], w: parseNum(m[4]) || 0 } : { name: l.trim(), sets: 3, reps: 10, w: 0 }; };
-export const exLine = e => `${e.name} ${e.sets}x${e.reps}${e.w ? ' ' + String(e.w).replace('.', ',') : ''}`;
 export const weekPoints = m => sum(range(m, 7), pointsOn);
 
 // ---- umore e attività del giorno
