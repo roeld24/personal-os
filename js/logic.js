@@ -120,8 +120,6 @@ export const savedFor = g => { const a = g.account && get('accounts', g.account)
 export const msProgress = c => c.milestones?.length ? Math.round(100 * c.milestones.filter(m => m.done).length / c.milestones.length) : null;
 
 // ---- salute
-/** Tre domande al giorno, salvate come le abitudini con lo stesso id: valgono anche in Home e nei punti. */
-export const HEALTH = [['dieta', 'Dieta', 'Hai rispettato la dieta?'], ['palestra', 'Allenamento', 'Hai fatto allenamento?'], ['passi', 'Passi', 'Hai fatto i tuoi passi?']];
 export const trained = (from = '', to = '9999') => all('days').filter(d => d.id >= from && d.id <= to && d.habits?.palestra).length;
 export const METRICS = { weight: ['Peso', 'kg'], waist: ['Girovita', 'cm'] };
 export const LIMITS = { weight: [25, 350], waist: [35, 250] };

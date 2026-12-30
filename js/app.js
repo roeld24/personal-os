@@ -61,8 +61,6 @@ act.edit = d => { if (d.col !== 'gcal') return edit(d.col, d.id); const e = S.gc
 act.drawer = () => drawer(true); $('#scrim').onclick = () => drawer(false);
 act.toggle = d => { const t = S.get('tasks', d.id); if (!t) return; const on = L.taskDone(t, d.d); L.toggleTask(t, d.d); if (!on) toast(`Fatto. +${L.taskPoints(t)} punti`, { undo: () => L.toggleTask(S.get('tasks', d.id), d.d) }); };
 act.habit = d => { const x = S.get('habits', d.id); if (x) L.toggleHabit(x, d.d); };
-/** Salute: sì, no, oppure niente (ritoccando la stessa risposta). */
-act.hc = d => { const old = L.day(d.d).habits?.[d.id], v = d.v ? d.v === '1' : old == null ? true : old ? false : null; S.save('days', d.d, { habits: { [d.id]: d.v && old === v ? null : v } }); };
 act.sub = d => { const x = S.get(d.col, d.id); if (x) S.save(d.col, d.id, { [d.f]: x[d.f].map((s, i) => i === +d.i ? { ...s, done: !s.done } : s) }); };
 act.step = d => { const g = S.get('goals', d.id); S.save('goals', d.id, { progress: Math.max(0, Math.min(100, (+g.progress || 0) + +d.v)) }); };
 act.reach = async d => { if (await S.save('goals', d.id, { status: 'raggiunto', doneAt: today() })) toast('Obiettivo raggiunto!'); };
