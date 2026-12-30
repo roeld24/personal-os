@@ -39,7 +39,7 @@ export const parseNum = v => { if (typeof v === 'number') return v; let s = Stri
 
 // ---- icone lineari
 const P = {
-  home: '<path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/>', cal: '<path d="M4 5h16v16H4zM4 10h16M8 3v4M16 3v4"/>', target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  plane: '<path d="M21 3 3 10l6 3 3 8zM21 3 9 13"/>', home: '<path d="M3 11 12 3l9 8v10h-6v-7H9v7H3z"/>', cal: '<path d="M4 5h16v16H4zM4 10h16M8 3v4M16 3v4"/>', target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   bolt: '<path d="M13 2 4 14h7l-1 8 10-13h-7z"/>', wallet: '<path d="M3 6h16v14H3zM3 6l12-3v3M15 13h6"/>', heart: '<path d="M2 13h5l2-6 4 12 3-8 1 2h5"/>', cap: '<path d="m2 9 10-5 10 5-10 5zM6 11v6c3 3 9 3 12 0v-6M22 9v6"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/>', chip: '<path d="M6 6h12v12H6zM10 10h4v4h-4zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>', book: '<path d="M5 3h14v18H5zM9 3v18M12 8h4M12 12h4"/>',
   news: '<path d="M3 5h14v15H3zM17 9h4v9l-2 2h-2M6 9h8M6 13h8M6 16h5"/>', stats: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', review: '<path d="M20 12a8 8 0 1 1-3-6l3 2M20 3v5h-5M12 8v4l3 2"/>', box: '<path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M19 5l-3 3M8 16l-3 3"/>',

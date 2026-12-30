@@ -18,9 +18,10 @@ import { moodIcon, MOODS, NCAT } from './pages/parts.js';
 
 const NAV = [['home', 'Home', 'home', home], ['planner', 'Planner', 'cal', planner], ['abitudini', 'Abitudini', 'bolt', abitudini], ['obiettivi', 'Obiettivi', 'target', obiettivi], 0,
   ['finanze', 'Finanze', 'wallet', finanze], ['salute', 'Salute', 'heart', salute], ['carriera', 'Studio e carriera', 'cap', carriera], ['ripetizioni', 'Ripetizioni', 'user', ripetizioni], 0,
-  ['diario', 'Diario', 'note', diario], ['knowledge', 'Knowledge', 'book', knowledge], ['personale', 'Vita personale', 'user', personale], ['digitale', 'Vita digitale', 'chip', digitale], ['news', 'News', 'news', news], 0,
+  ['diario', 'Diario', 'note', diario], ['knowledge', 'Knowledge', 'book', knowledge], ['personale', 'Vita personale', 'user', personale], ['viaggi', 'Viaggi', 'plane', 'https://roeld24.github.io/Travel_quest/'], ['digitale', 'Vita digitale', 'chip', digitale], ['news', 'News', 'news', news], 0,
   ['recap', 'Recap settimanale', 'review', recap], ['statistiche', 'Statistiche', 'stats', statistiche], ['archivio', 'Archivio', 'box', archivio], ['impostazioni', 'Impostazioni', 'gear', impostazioni]];
-const PAGES = Object.fromEntries(NAV.filter(Boolean).map(n => [n[0], n]));
+const ext = n => typeof n[3] === 'string'; // voce che apre un altro sito
+const PAGES = Object.fromEntries(NAV.filter(n => n && !ext(n)).map(n => [n[0], n]));
 const st = {};           // stato dell'interfaccia: schede, filtri, mese scelto
 let page = 'home', lastPage = '', dayShown = today();
 const route = () => PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'home';
@@ -39,7 +40,7 @@ function render() {
 }
 const logo = h`<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 4h32v24l-8 8H4z" fill="#B3202E"/><path d="M11 12l18 17M28 11 12 30" stroke="#F1E4D0" stroke-width="5" stroke-linecap="round"/><circle cx="29" cy="12" r="4" fill="#F2686C"/></svg>`;
 function shell() {
-  $('#side').innerHTML = String(h`<div class="logo">${logo}Personal OS</div>${NAV.map(n => n ? h`<a href="#${n[0]}"${n[0] === page ? h` aria-current="page"` : ''}>${ic(n[2])}${n[1]}</a>` : h`<hr>`)}`);
+  $('#side').innerHTML = String(h`<div class="logo">${logo}Personal OS</div>${NAV.map(n => n ? ext(n) ? h`<a href="${n[3]}" target="_blank" rel="noopener" aria-label="${n[1]}, si apre in una nuova scheda">${ic(n[2])}${n[1]}${ic('link')}</a>` : h`<a href="#${n[0]}"${n[0] === page ? h` aria-current="page"` : ''}>${ic(n[2])}${n[1]}</a>` : h`<hr>`)}`);
   $('#top').innerHTML = String(h`<button class="find" data-a="search">${ic('search')}Cerca o vai a…<kbd>Ctrl K</kbd></button><button class="btn pri add" data-a="menuAdd">${ic('plus')}Aggiungi</button><button class="icon bell" id="bell" data-a="bell" aria-label="Promemoria">${ic('bell')}</button>`);
   $('#dock').innerHTML = String(h`${[['home', 'Home', 'home'], ['planner', 'Planner', 'cal']].map(d)}<button class="plus" data-a="menuAdd" aria-label="Aggiungi">${ic('plus')}</button>${[['finanze', 'Finanze', 'wallet']].map(d)}<button data-a="drawer">${ic('menu')}Menu</button>`);
   bell(); drawer(false);
@@ -114,7 +115,7 @@ act.wKill = () => { const doc = S.get('workouts', W.id); close(); S.remove('work
 act.search = () => {
   modal(h`<div>${dhead('Cerca')}<div class="db"><input id="gs" type="search" placeholder="Attività, spese, note, libri, sezioni…" autocomplete="off"><div id="gr"></div></div></div>`);
   const run = () => { const q = $('#gs').value.trim().toLowerCase(), out = [];
-    for (const n of NAV) if (n && (!q || n[1].toLowerCase().includes(q))) out.push(h`<li><span class="muted">${ic(n[2])}</span><a class="t" href="#${n[0]}" data-a="go" data-v="${n[0]}" style="color:inherit;text-decoration:none">${n[1]}</a><small class="muted">Sezione</small></li>`);
+    for (const n of NAV) if (n && (!q || n[1].toLowerCase().includes(q))) out.push(h`<li><span class="muted">${ic(n[2])}</span><a class="t" ${ext(n) ? h`href="${n[3]}" target="_blank" rel="noopener"` : h`href="#${n[0]}" data-a="go" data-v="${n[0]}"`} style="color:inherit;text-decoration:none">${n[1]}</a><small class="muted">Sezione</small></li>`);
     if (q) { for (const c in T) for (const x of S.all(c)) { const s = Object.values(x).filter(v => typeof v === 'string').join(' ').toLowerCase() + ' ' + (x.subs || x.milestones || []).map(m => m.t).join(' ').toLowerCase() + (c === 'tx' ? ' ' + String(x.amount).replace('.', ',') : ''); if (s.includes(q)) out.push(h`<li><span class="muted">${ic(T[c].icon)}</span><button class="t" data-a="edit" data-col="${c}" data-id="${x.id}">${x.title || x.name || x.note || x.body?.split('\n')[0] || x.cat}</button><small class="muted">${T[c].name}${x.archived ? ', archivio' : ''}</small></li>`); }
       for (const x of S.all('days')) if (`${x.did || ''} ${x.felt || ''} ${(x.acts || []).join(' ')}`.toLowerCase().includes(q)) out.push(h`<li><span class="muted">${ic('note')}</span><button class="t" data-a="recap" data-d="${x.id}">${(x.did || x.felt || x.acts.join(', ')).slice(0, 80)}</button><small class="muted">Diario, ${rel(x.id)}</small></li>`);
       for (const w of S.all('workouts')) if (`${w.title} ${w.ex.map(e => e.name).join(' ')}`.toLowerCase().includes(q)) out.push(h`<li><span class="muted">${ic('gym')}</span><button class="t" data-a="workout" data-id="${w.id}">${w.title}</button><small class="muted">${rel(w.date)}</small></li>`); }

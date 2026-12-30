@@ -5,6 +5,7 @@
 #side .logo{display:flex;align-items:center;gap:10px;padding:0 18px 16px;font:900 25px/1 var(--display)}
 #side .logo svg{width:34px;height:34px}
 #side a{display:flex;align-items:center;gap:12px;min-height:42px;padding:0 18px;color:var(--muted);text-decoration:none;font-weight:500;font-size:14px;transition:.15s}
+#side a[target] .i:last-child{width:14px;height:14px;margin-left:auto;opacity:.7}
 #side a:hover{color:var(--ink);background:#210B10}
 #side a[aria-current]{color:#2A0E14;background:var(--acid);font-weight:600;margin-right:12px;clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)}
 #side hr{border:0;height:1px;background:var(--line);margin:10px 18px}
