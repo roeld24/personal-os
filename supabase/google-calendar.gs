@@ -8,14 +8,19 @@ function doPost(e) {
     const m = JSON.parse(e.postData.contents), mem = PropertiesService.getScriptProperties();
     if (!/^[0-9a-f-]{36}$/.test(m.uid)) throw new Error('uid');
     const old = JSON.parse(mem.getProperty(m.uid) || 'null');
-    if (old && old.seq > m.seq) return answer({ ok: true, skipped: true }); // è già arrivata una modifica più recente
+    if (old && (old.seq > m.seq || (old.seq === m.seq && !!old.gone === !!m.gone))) return answer({ ok: true, id: old.id }); // già fatto, o superato da una modifica più recente
     const cal = CalendarApp.getDefaultCalendar(), a = new Date(m.start), b = new Date(m.end);
-    let ev = old && old.id ? cal.getEventById(old.id) : null;
-    if (m.gone) { if (ev) try { ev.deleteEvent(); } catch (x) { /* già tolto a mano */ } ev = null; }
-    else if (ev) { ev.setTime(a, b); ev.setTitle(m.title); ev.setLocation(m.place); ev.setDescription(m.notes); }
-    else ev = cal.createEvent(m.title, a, b, { location: m.place, description: m.notes });
-    mem.setProperty(m.uid, JSON.stringify({ id: ev ? ev.getId() : '', seq: m.seq }));
-    return answer({ ok: true });
+    let ev = old && old.id && !old.gone ? cal.getEventById(old.id) : null, id = old ? old.id : '';
+    if (m.gone) { if (ev) try { ev.deleteEvent(); } catch (x) { /* già tolto a mano */ } }
+    else {
+      if (ev) { ev.setTime(a, b); ev.setTitle(m.title); ev.setLocation(m.place); ev.setDescription(m.notes); }
+      else { ev = cal.createEvent(m.title, a, b, { location: m.place, description: m.notes, sendInvites: false }); ev.setGuestsCanInviteOthers(false); }
+      // Lo studente è invitato all'evento come fa Calendly. Google non gli scrive: riceve solo la nostra email, che porta lo stesso evento.
+      if (m.guest && m.guest.toLowerCase() !== cal.getId().toLowerCase() && !ev.getGuestByEmail(m.guest)) ev.addGuest(m.guest);
+      id = ev.getId();
+    }
+    mem.setProperty(m.uid, JSON.stringify({ id: id, seq: m.seq, gone: !!m.gone }));
+    return answer({ ok: true, id: id });
   } catch (x) { return answer({ ok: false, error: String(x) }); } finally { lock.releaseLock(); }
 }
 function doGet() { return answer({ ok: true }); }

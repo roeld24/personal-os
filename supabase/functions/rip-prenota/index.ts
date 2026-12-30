@@ -24,6 +24,7 @@ async function calendar(ev: unknown) {
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(ev), signal: AbortSignal.timeout(20000) });
   const j = await r.json().catch(() => null);
   if (!j?.ok) throw new Error(`calendario: ${j?.error ?? "risposta " + r.status}`);
+  return j.id ?? "";
 }
 
 Deno.serve((req) => handle(req, {

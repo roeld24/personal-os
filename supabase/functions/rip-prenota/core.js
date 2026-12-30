@@ -26,10 +26,19 @@ export async function handle(req, deps) {
 
 export async function flush(deps) {
   if (!deps.send) return [];
-  const out = [];
+  const out = [], done = {};
+  // lo script è idempotente: l'email allo studente e la riga del calendario usano lo stesso evento
+  const calendar = m => done[`${m.uid} ${m.seq} ${m.kind}`] ??= deps.calendar(event(m));
   for (const m of await deps.claim()) {
     let err = null;
-    try { await (m.role === 'calendar' ? deps.calendar(event(m)) : deps.send(mail(m, deps.from))); } catch (e) { err = String(e?.message || e); console.error('invio', m.id, err); }
+    try {
+      if (m.role === 'calendar') await calendar(m);
+      else {
+        // senza l'evento la conferma parte lo stesso, ma senza invito: sarebbe un doppione quando il calendario riprova
+        const id = m.role === 'student' && m.calendar ? await calendar(m).catch(e => { console.error('calendario', e); return ''; }) : '';
+        await deps.send(mail({ ...m, event: id }, deps.from));
+      }
+    } catch (e) { err = String(e?.message || e); console.error('invio', m.id, err); }
     await deps.done(m.id, err); out.push({ role: m.role, ok: !err });
   }
   return out;
@@ -53,28 +62,30 @@ const TXT = {
     cancelled: ['Lezione annullata', m => m.actor === 'teacher' ? `Hai annullato la lezione di ${m.subject} con ${m.name}.` : `${m.name} ha annullato la lezione di ${m.subject}.`] },
 };
 
+// L'evento lo vede anche lo studente: qui vanno solo dati suoi e il suo link.
+const title = m => `Ripetizione di ${m.subject} (${m.name})`;
 export const event = m => ({ uid: m.uid, seq: m.seq, gone: m.kind === 'cancelled', start: new Date(m.start).toISOString(), end: new Date(+new Date(m.start) + m.minutes * 6e4).toISOString(),
-  title: `Ripetizione di ${m.subject} con ${m.name}`, place: m.place || '', notes: `${m.name}, ${m.email}\nSposta o cancella: ${m.page}#gestisci=${m.token}` });
+  title: title(m), guest: m.email, place: m.place || '', notes: `Sposta o cancella: ${m.page}#gestisci=${m.token}` });
 
 export function mail(m, from) {
   const w = when(m.start, m.minutes, m.tz), old = m.old && when(m.old, m.minutes, m.tz), [title, intro] = TXT[m.role][m.kind], gone = m.kind === 'cancelled', stu = m.role === 'student';
   const link = k => `${m.page}#${k}=${m.token}`, rows = [['Quando', `${cap(w.day)}, ${w.from}–${w.to}`], ...(old ? [['Prima era', `${cap(old.day)}, ${old.from}`]] : []), ['Durata', length(m.minutes)], ['Materia', m.subject], ...(m.place && !gone ? [['Dove', m.place]] : []), ...(stu ? [] : [['Studente', `${m.name}, ${m.email}`]])];
   const btn = (href, t, c) => `<a href="${esc(href)}" style="display:inline-block;padding:13px 20px;margin:0 8px 8px 0;background:${c};color:#ffffff;text-decoration:none;font-weight:bold">${t}</a>`;
   const acts = gone ? (stu ? [[m.page, 'Prenota un’altra lezione', '#B3202E']] : []) : [[link('sposta'), 'Sposta', '#B3202E'], [link('cancella'), 'Cancella', '#55262F']];
-  const html = `<!DOCTYPE html><html lang="it"><body style="margin:0;background:#F1E4D0;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#2A0E14;font-size:16px;line-height:1.5"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:540px;background:#ffffff"><tr><td style="background:#2A0E14;color:#ffffff;padding:26px 28px"><div style="font-size:26px;font-weight:bold;line-height:1.2">${title}</div><div style="color:#BFD7EA;font-size:18px;font-weight:bold;padding-top:6px">${esc(cap(w.short))}, ${w.from}</div></td></tr><tr><td style="padding:24px 28px"><p style="margin:0 0 18px">${esc(intro(m))}</p><table role="presentation" cellpadding="0" cellspacing="0" width="100%">${rows.map(([k, v]) => `<tr><td style="padding:7px 14px 7px 0;color:#75544D;vertical-align:top;width:84px">${k}</td><td style="padding:7px 0;font-weight:bold">${esc(v)}</td></tr>`).join('')}</table>${acts.length ? `<div style="padding-top:22px">${acts.map(a => btn(...a)).join('')}</div>` : ''}${stu ? `<p style="margin:18px 0 0;color:#75544D;font-size:14px">Orari in ora italiana. Per qualsiasi cosa puoi rispondere a questa email.</p>` : ''}</td></tr></table></td></tr></table></body></html>`;
+  const html = `<!DOCTYPE html><html lang="it"><body style="margin:0;background:#F1E4D0;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#2A0E14;font-size:16px;line-height:1.5"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:540px;background:#ffffff"><tr><td style="background:#2A0E14;color:#ffffff;padding:26px 28px"><div style="font-size:26px;font-weight:bold;line-height:1.2">${title}</div><div style="color:#BFD7EA;font-size:18px;font-weight:bold;padding-top:6px">${esc(cap(w.short))}, ${w.from}</div></td></tr><tr><td style="padding:24px 28px"><p style="margin:0 0 18px">${esc(intro(m))}</p><table role="presentation" cellpadding="0" cellspacing="0" width="100%">${rows.map(([k, v]) => `<tr><td style="padding:7px 14px 7px 0;color:#75544D;vertical-align:top;width:84px">${k}</td><td style="padding:7px 0;font-weight:bold">${esc(v)}</td></tr>`).join('')}</table>${acts.length ? `<div style="padding-top:22px">${acts.map(a => btn(...a)).join('')}</div>` : ''}${stu ? `<p style="margin:18px 0 0;color:#75544D;font-size:14px">${m.event && !gone ? 'Se la lezione non compare da sola nel tuo calendario, rispondi Sì all’invito in questa email. ' : ''}Orari in ora italiana. Per qualsiasi cosa puoi rispondere a questa email.</p>` : ''}</td></tr></table></td></tr></table></body></html>`;
   const text = [intro(m), '', ...rows.map(([k, v]) => `${k}: ${line(v)}`), '', ...acts.map(([u, t]) => `${t}: ${u}`)].join('\n');
   return {
     from: { name: `Ripetizioni${m.teacher ? ' con ' + line(m.teacher) : ''}`, address: from }, to: stu ? m.email : from, replyTo: stu ? from : m.email,
     subject: line(`${title}: ${m.subject}, ${w.short} ${w.from}${stu ? '' : ` (${m.name})`}`), html, text,
     // se il calendario del docente è collegato l'invito in allegato creerebbe un doppione
-    ...(stu || !m.calendar ? { icalEvent: { method: gone ? 'CANCEL' : 'REQUEST', filename: 'lezione.ics', content: ics(m, from, gone, stu) } } : {}),
+    ...(!m.calendar || (stu && m.event) ? { icalEvent: { method: gone ? 'CANCEL' : 'REQUEST', filename: 'lezione.ics', content: ics(m, from, gone, stu) } } : {}),
   };
 }
 
 function ics(m, from, gone, stu) {
   const t = d => new Date(d).toISOString().replace(/[-:]|\.\d+/g, ''), x = s => line(s).replace(/([\\;,])/g, '\\$1');
   const fold = l => { const o = []; let c = '', n = 0; for (const ch of l) { const k = new TextEncoder().encode(ch).length; if (n + k > 73) { o.push(c); c = ' '; n = 1; } c += ch; n += k; } o.push(c); return o.join('\r\n'); };
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ripetizioni//IT', `METHOD:${gone ? 'CANCEL' : 'REQUEST'}`, 'BEGIN:VEVENT', `UID:${m.uid}@ripetizioni`, `SEQUENCE:${m.seq}`, `DTSTAMP:${t(Date.now())}`,
-    `DTSTART:${t(m.start)}`, `DTEND:${t(+new Date(m.start) + m.minutes * 6e4)}`, `SUMMARY:${x(`Ripetizione di ${m.subject}${stu ? '' : ' con ' + m.name}`)}`, ...(m.place ? [`LOCATION:${x(m.place)}`] : []),
-    `DESCRIPTION:${x(`Sposta o cancella: ${m.page}#gestisci=${m.token}`)}`, `ORGANIZER:mailto:${from}`, `ATTENDEE;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:${stu ? m.email : from}`, `STATUS:${gone ? 'CANCELLED' : 'CONFIRMED'}`, 'END:VEVENT', 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Ripetizioni//IT', `METHOD:${gone ? 'CANCEL' : 'REQUEST'}`, 'BEGIN:VEVENT', `UID:${m.event || m.uid + '@ripetizioni'}`, `SEQUENCE:${m.seq}`, `DTSTAMP:${t(Date.now())}`,
+    `DTSTART:${t(m.start)}`, `DTEND:${t(+new Date(m.start) + m.minutes * 6e4)}`, `SUMMARY:${x(title(m))}`, ...(m.place ? [`LOCATION:${x(m.place)}`] : []),
+    `DESCRIPTION:${x(`Sposta o cancella: ${m.page}#gestisci=${m.token}`)}`, `ORGANIZER:mailto:${from}`, `ATTENDEE;ROLE=REQ-PARTICIPANT;${stu ? 'PARTSTAT=NEEDS-ACTION;RSVP=TRUE' : 'PARTSTAT=ACCEPTED;RSVP=FALSE'}:mailto:${stu ? m.email : from}`, `STATUS:${gone ? 'CANCELLED' : 'CONFIRMED'}`, 'END:VEVENT', 'END:VCALENDAR'].map(fold).join('\r\n') + '\r\n';
 }

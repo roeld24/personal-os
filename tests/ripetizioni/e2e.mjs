@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module'; const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
 import assert from 'node:assert'; import pg from 'pg';
-const db = new pg.Pool({ host: '/tmp', port: 5499, user: 'postgres' }); await db.query('truncate rip.bookings, rip.outbox'); await db.query("update rip.settings set teacher='Roeld', page_url='http://localhost:8123/prenota/'");
+const db = new pg.Pool({ host: '/tmp', port: 5499, user: 'postgres' }); await db.query('truncate rip.bookings, rip.outbox'); await db.query("update rip.settings set teacher='Roeld', page_url='http://localhost:8123/prenota/'"); await db.query("delete from rip.availability where true"); await db.query("insert into rip.availability (day, from_time, to_time) select g::date, '09:00', '18:00' from generate_series(current_date, current_date + 100, '1 day') g");
 const br = await chromium.launch(), errs = [], U = 'http://localhost:8123/prenota/', sent = () => fetch('http://localhost:8123/sent').then(r => r.json());
 const open = async (w, h) => { const p = await (await br.newContext({ viewport: { width: w, height: h }, timezoneId: 'America/New_York' })).newPage(); p.setDefaultTimeout(5000); p.on('pageerror', e => errs.push(e.message)); return p; };
 const p = await open(1280, 860); await p.goto(U); await p.click('.cal .free'); await p.screenshot({ path: '/tmp/s1.png' });
@@ -24,7 +24,12 @@ assert.deepEqual(errs, []); await db.query('truncate rip.bookings, rip.outbox');
 const sl = (await J('/api', { action: 'slots', from: new Date().toISOString().slice(0, 10), to: new Date(Date.now() + 9e8).toISOString().slice(0, 10), minutes: 60 })).slots;
 const b1 = await J('/api', { action: 'book', start: sl[0], minutes: 60, subject: 'Fisica', name: 'Eva Neri', email: 'eva@example.com' }); assert.deepEqual(await J('/events'), {});
 assert.equal((await db.query('select rip.calendar_on() as n')).rows[0].n, 1); await J('/api', { action: 'flush' }); let E = Object.values(await J('/events')); assert.equal(E.length, 1); assert.equal(+new Date(E[0].a), +new Date(sl[0]));
-await J('/api', { action: 'move', token: b1.token, start: sl.at(-1) }); E = Object.values(await J('/events')); assert.equal(E.length, 1); assert.equal(+new Date(E[0].a), +new Date(sl.at(-1)));
-const uid = (await db.query('select id from rip.bookings')).rows[0].id; assert.ok((await J('/gs?e=' + encodeURIComponent(JSON.stringify({ uid, seq: 0, start: sl[0], end: sl[0], title: 'x' })))).skipped);
-await J('/api', { action: 'cancel', token: b1.token }); assert.deepEqual(await J('/events'), {}); m = await sent(); assert.ok(!m.at(-1).icalEvent && m.at(-2).icalEvent); await db.query('update rip.settings set calendar=false');
+assert.deepEqual(E[0].g, ['eva@example.com']); assert.ok(E[0].d.includes(b1.token)); const eid = Object.keys(await J('/events'))[0];
+await J('/api', { action: 'move', token: b1.token, start: sl.at(-1) }); E = Object.values(await J('/events')); assert.equal(E.length, 1); assert.equal(+new Date(E[0].a), +new Date(sl.at(-1))); assert.equal(E[0].g.length, 1); m = await sent(); assert.ok(m.at(-2).icalEvent.content.replace(/\r\n /g, '').includes('UID:' + eid)); assert.match(m.at(-2).icalEvent.content, /RSVP=TRUE/);
+const uid = (await db.query('select id from rip.bookings')).rows[0].id; assert.ok((await J('/gs?e=' + encodeURIComponent(JSON.stringify({ uid, seq: 0, start: sl[0], end: sl[0], title: 'x' })))).id === eid);
+await J('/api', { action: 'cancel', token: b1.token }); assert.deepEqual(await J('/events'), {}); m = await sent(); assert.ok(!m.at(-1).icalEvent && m.at(-2).icalEvent); assert.ok(m.at(-2).icalEvent.content.replace(/\r\n /g, '').includes('UID:' + eid));
+// calendario fermo: l'email parte senza invito, l'evento arriva al giro dopo, una volta sola
+await fetch('http://localhost:8123/ctl?cal=0'); const b2 = await J('/api', { action: 'book', start: sl[0], minutes: 60, subject: 'Fisica', name: 'Ada Blu', email: 'ada@example.com' }); assert.ok(b2.mailed); m = await sent(); assert.ok(!m.at(-2).icalEvent); assert.deepEqual(await J('/events'), {});
+await fetch('http://localhost:8123/ctl?cal=1'); await J('/api', { action: 'flush' }); assert.equal(Object.keys(await J('/events')).length, 1); assert.equal((await sent()).length, m.length);
+await db.query('update rip.settings set calendar=false');
 console.log('TUTTO OK, giorni liberi', nFree); await br.close(); await db.end();
