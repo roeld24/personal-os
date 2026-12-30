@@ -1,0 +1,14 @@
+// Sezione Ripetizioni della dashboard contro il server di prova (dev.mjs).
+import { createRequire } from 'node:module'; const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright'); import assert from 'node:assert'; import pg from 'pg';
+const db = new pg.Pool({ host: '/tmp', port: 5499, user: 'postgres' }), rows = async () => (await db.query('select day::text as d, from_time::text as a from rip.availability order by 1, 2')).rows;
+await db.query('truncate rip.bookings, rip.outbox, rip.availability, rip.days_off');
+const br = await chromium.launch(), errs = [], p = await (await br.newContext({ viewport: { width: 1280, height: 1000 }, timezoneId: 'Europe/Rome' })).newPage(); p.setDefaultTimeout(5000); p.on('pageerror', e => errs.push(e.message));
+await p.goto('http://localhost:8123/#ripetizioni'); await p.waitForSelector('text=Gli studenti non vedono orari'); await p.waitForSelector('text=Prossima settimana');
+await p.click('[aria-label="Aggiungi orari a Lunedì"]'); await p.fill('#f-a0', '16:00'); await p.fill('#f-b0', '09:00'); await p.click('.df .pri'); await p.waitForSelector('text=La fine deve essere dopo'); await p.fill('#f-a0', '09:00'); await p.fill('#f-b0', '16:00');
+for (const i of [1, 2, 3]) await p.click(`label:has(#f-also-${i})`); await p.click('.df .pri'); await p.waitForSelector('text=Orari pubblicati'); let r = await rows(); assert.equal(r.length, 4); assert.equal(new Date(r[0].d).getUTCDay(), 1);
+await p.click('[aria-label="Settimana dopo"]'); await p.waitForSelector('text=Settimana futura'); assert.equal(await p.locator('text=09:00–16:00').count(), 0); await p.click('text=Copia dalla settimana prima'); await p.waitForSelector('text=Orari copiati'); assert.equal((await rows()).length, 8);
+await p.click('text=Elimina tutti'); await p.waitForSelector('text=Orari della settimana eliminati'); assert.equal((await rows()).length, 4); await p.click('.toast >> text=Annulla'); await p.waitForSelector('text=Orari ripristinati'); assert.equal((await rows()).length, 8);
+await p.click('[aria-label="Settimana prima"]'); await p.click('[aria-label="Elimina gli orari di Martedì"]'); await p.waitForSelector('.toast:has-text("eliminati")'); assert.equal((await rows()).length, 7);
+await p.click('[aria-label="Modifica Lunedì"]'); await p.click('#f-del'); await p.waitForSelector('.toast:has-text("lunedì")'); assert.equal((await rows()).length, 6);
+await p.screenshot({ path: '/tmp/a1.png' }); await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(500); await p.locator('text=Valgono solo').scrollIntoViewIfNeeded(); await p.screenshot({ path: '/tmp/a2.png' });
+assert.equal(await p.evaluate(() => document.querySelector('#view').scrollWidth <= innerWidth), true); assert.deepEqual(errs, []); console.log('ADMIN OK'); await br.close(); await db.end();

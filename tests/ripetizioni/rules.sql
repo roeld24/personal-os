@@ -4,10 +4,14 @@
 create or replace function pg_temp.ok(c boolean, m text) returns text language plpgsql as $$ begin if c is not true then raise exception 'KO: %', m; end if; return 'ok  ' || m; end $$;
 truncate rip.bookings, rip.outbox, rip.availability, rip.days_off; update rip.settings set max_per_day=1,min_notice_hours=12,active=true,durations='{60,120}',fn_url='http://x';
 select pg_temp.ok(not (rip_api('info','{}')->>'open')::boolean,'chiuso senza disponibilità');
-select pg_temp.ok(rip.admin('availability','{"rows":[{"d":1,"a":"09:00","b":"12:00"},{"d":1,"a":"11:00","b":"13:00"}]}')->>'error'='overlap','fasce sovrapposte rifiutate');
-select pg_temp.ok(rip.admin('availability','{"rows":[{"d":1,"a":"15:00","b":"18:00"},{"d":2,"a":"15:00","b":"18:00"},{"d":3,"a":"15:00","b":"18:00"},{"d":4,"a":"15:00","b":"18:00"},{"d":5,"a":"15:00","b":"18:00"},{"d":6,"a":"15:00","b":"18:00"},{"d":7,"a":"00:00","b":"06:00"}]}') ? 'bookings','disponibilità salvate');
--- giorno feriale fra 7+ giorni
 select (current_date + 7 + (8 - extract(isodow from current_date + 7)::int) % 7)::text as mon \gset
+select pg_temp.ok(rip.admin('availability', jsonb_build_object('week',:'mon','rows',jsonb_build_array(jsonb_build_object('d',:'mon','a','09:00','b','12:00'),jsonb_build_object('d',:'mon','a','11:00','b','13:00'))))->>'error'='overlap','fasce sovrapposte rifiutate');
+select pg_temp.ok(rip.admin('availability','{"rows":[{"d":1,"a":"09:00","b":"12:00"}]}')->>'error'='bad_request','senza settimana rifiutato');
+select pg_temp.ok(rip.admin('availability', jsonb_build_object('week',:'mon','rows',jsonb_build_array(jsonb_build_object('d',(:'mon'::date+7)::text,'a','09:00','b','12:00'))))->>'error'='bad_request','giorno fuori settimana rifiutato');
+-- riempie ogni giorno fino a 300 giorni, domenica di notte per provare il cambio ora
+insert into rip.availability (day, from_time, to_time) select g::date, case extract(isodow from g) when 7 then '00:00'::time else '15:00' end, case extract(isodow from g) when 7 then '06:00'::time else '18:00' end from generate_series(current_date, current_date + 300, '1 day') g;
+select pg_temp.ok(rip.admin('availability', jsonb_build_object('week',:'mon','rows',(select jsonb_agg(jsonb_build_object('d',:'mon'::date+n,'a','15:00','b','18:00')) from generate_series(0,5) n))) ? 'bookings','settimana salvata');
+select pg_temp.ok((select count(*) from rip.availability where day between :'mon'::date and :'mon'::date+6)=6 and (select count(*) from rip.availability where day=:'mon'::date+7)=1,'salvare una settimana non tocca le altre');
 select pg_temp.ok((select count(*) from rip.slots(:'mon',:'mon',60))=5,'60 min in 3 ore: 5 orari');
 select pg_temp.ok((select count(*) from rip.slots(:'mon',:'mon',120))=3,'120 min in 3 ore: 3 orari');
 select pg_temp.ok((select count(*) from rip.slots(:'mon',:'mon',90))=0,'durata non prevista: nessuno');
