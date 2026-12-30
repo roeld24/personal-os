@@ -27,7 +27,7 @@ function draw(el) {
   const Y = v => top + ht - (v - lo) / (hi - lo) * ht;
   const time = !bars && !s.xf, t0 = +new Date(xs[0]), t1 = +new Date(xs.at(-1));
   const X = x => bars ? L + (xs.indexOf(x) + .5) * w / xs.length : L + (xs.length < 2 ? w / 2 : time ? (new Date(x) - t0) / (t1 - t0) * w : xs.indexOf(x) / (xs.length - 1) * w);
-  let g = T.map(t => `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" stroke="${t === 0 ? '#6a5a7e' : '#3A2F49'}"/><text x="${L - 8}" y="${Y(t) + 4}" text-anchor="end">${esc(axis(t))}</text>`).join('');
+  let g = T.map(t => `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" stroke="${t === 0 ? '#8A4A54' : '#55262F'}"/><text x="${L - 8}" y="${Y(t) + 4}" text-anchor="end">${esc(axis(t))}</text>`).join('');
   const every = Math.ceil(xs.length / Math.max(2, Math.floor(w / 66)));
   let lx = -99; xs.forEach((x, i) => { if ((xs.length - 1 - i) % every) return; const px = Math.max(L + 14, Math.min(W - 26, X(x))); if (px - lx < 52) return; lx = px; g += `<text x="${px}" y="${H - 6}" text-anchor="middle">${esc(lab(s, x))}</text>`; });
   if (bars) { const k = s.series.length, bw = Math.min(24, (w / xs.length * .72 - 2 * (k - 1)) / k);
@@ -35,8 +35,8 @@ function draw(el) {
   else s.series.forEach(q => { const p = q.pts, d = p.map((a, i) => (i ? 'L' : 'M') + X(a.x).toFixed(1) + ' ' + Y(a.y).toFixed(1)).join('');
     if (s.series.length === 1 && p.length > 1) g += `<path d="${d}L${X(p.at(-1).x)} ${top + ht}L${X(p[0].x)} ${top + ht}z" fill="${q.color}" opacity=".13"/>`;
     g += `<path d="${d}" fill="none" stroke="${q.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
-    (p.length < 14 ? p : [p.at(-1)]).forEach(a => { g += `<circle cx="${X(a.x)}" cy="${Y(a.y)}" r="4.5" fill="${q.color}" stroke="#211A2B" stroke-width="2"/>`; }); });
-  el.innerHTML = `<svg>${g}<line class="hair" y1="${top}" y2="${top + ht}" stroke="#B7A9C9" visibility="hidden"/></svg>`;
+    (p.length < 14 ? p : [p.at(-1)]).forEach(a => { g += `<circle cx="${X(a.x)}" cy="${Y(a.y)}" r="4.5" fill="${q.color}" stroke="#2A0E14" stroke-width="2"/>`; }); });
+  el.innerHTML = `<svg>${g}<line class="hair" y1="${top}" y2="${top + ht}" stroke="#C9AFA6" visibility="hidden"/></svg>`;
   const hair = $('.hair', el);
   el.onpointermove = e => { const bx = el.getBoundingClientRect(), mx = e.clientX - bx.left; let best = xs[0]; for (const x of xs) if (Math.abs(X(x) - mx) < Math.abs(X(best) - mx)) best = x;
     if (!bars) { hair.setAttribute('x1', X(best)); hair.setAttribute('x2', X(best)); hair.setAttribute('visibility', 'visible'); }

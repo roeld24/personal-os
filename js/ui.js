@@ -32,6 +32,7 @@ function field(f, v) {
   const lab = h`<span>${f.l}</span>`, hint = f.hint ? h`<small class="muted">${f.hint}</small>` : '';
   const options = (typeof f.o === 'function' ? f.o(v) : f.o || []).map(opt);
   if (f.t === 'chips') return h`<fieldset class="${cls}" data-k="${f.k}"><legend>${f.l}</legend><div class="opts">${options.map(([x, l], i) => h`<label><input type="radio" id="${id}-${i}" name="${f.k}" value="${x}" ${new_(String(val) === String(x) ? 'checked' : '')}><span>${l}</span></label>`)}</div></fieldset>`;
+  if (f.t === 'multi') return h`<fieldset class="${cls}" data-k="${f.k}"><legend>${f.l}</legend><div class="opts">${options.map(([x, l], i) => h`<label><input type="checkbox" id="${id}-${i}" name="${f.k}" value="${x}" ${new_((v[f.k] || []).includes(x) ? 'checked' : '')}><span>${l}</span></label>`)}</div>${hint}</fieldset>`;
   if (f.t === 'days') return h`<fieldset class="${cls}" data-k="${f.k}"><legend>${f.l}</legend><div class="opts">${DAYS.map((l, i) => h`<label><input type="checkbox" id="${id}-${i}" name="${f.k}" value="${i}" ${new_((v[f.k] || []).includes(i) ? 'checked' : '')}><span>${l}</span></label>`)}</div>${hint}</fieldset>`;
   if (f.t === 'check') return h`<label class="row ${f.half ? 'half' : ''}" data-k="${f.k}"><input type="checkbox" id="${id}" name="${f.k}" ${new_(val ? 'checked' : '')}><span>${f.l}</span></label>`;
   let c;
@@ -48,6 +49,7 @@ export function readForm(form, fields) {
   for (const f of fields) {
     const el = form.elements[f.k];
     if (f.t === 'days') o[f.k] = [...form.querySelectorAll(`[name="${f.k}"]:checked`)].map(x => +x.value);
+    else if (f.t === 'multi') o[f.k] = [...form.querySelectorAll(`[name="${f.k}"]:checked`)].map(x => x.value);
     else if (f.t === 'check') o[f.k] = el.checked;
     else if (f.t === 'num') o[f.k] = el.value.trim() === '' ? null : parseNum(el.value);
     else if (f.t === 'lines') o[f.k] = el.value.split('\n').map(s => s.trim()).filter(Boolean);

@@ -5,7 +5,7 @@ import * as L from '../logic.js';
 import { card, head, tabs, addBtn, empty, bar, check, kpi, stars } from '../ui.js';
 import { chart } from '../charts.js';
 import { CAREER, LISTS, DIGITAL, NOTES } from '../schema.js';
-import { newsItem, latestNews, NCAT, MOODS, moodIcon } from './parts.js';
+import { newsItem, latestNews, NCAT, MOODS, moodIcon, actTags } from './parts.js';
 
 const link = u => safeUrl(u) ? h`<a href="${safeUrl(u)}" target="_blank" rel="noopener noreferrer" class="icon" aria-label="Apri il link">${ic('link')}</a>` : '';
 const search = (k, v, ph) => h`<input id="q-${k}" data-q="${k}" type="search" placeholder="${ph}" value="${v || ''}">`;
@@ -35,12 +35,12 @@ export function digitale() {
 }
 
 export function diario(st) {
-  const q = (st.dq || '').toLowerCase(), d = all('days').filter(x => (x.did || x.felt || x.mood) && (!q || `${x.did} ${x.felt}`.toLowerCase().includes(q))).sort(by(x => x.id, -1)), mood = L.series('mood', addDays(today(), -45));
+  const q = (st.dq || '').toLowerCase(), d = all('days').filter(x => (x.did || x.felt || x.mood || x.acts?.length) && (!q || `${x.did || ''} ${x.felt || ''} ${(x.acts || []).join(' ')}`.toLowerCase().includes(q))).sort(by(x => x.id, -1)), mood = L.series('mood', addDays(today(), -45));
   return h`${head('Diario', 'Cosa hai fatto e come ti sentivi, un giorno alla volta.', h`<button class="btn pri" data-a="recap">${ic('note')}Recap di oggi</button>`)}${mood.length > 1 ? card('Umore', chart({ series: [{ name: 'Umore', color: 'var(--s3)', pts: mood }], height: 150 }), { cls: '' }) : ''}${search('dq', st.dq, 'Cerca nel diario')}
-  ${d.length ? d.slice(0, 120).map(x => h`<section class="card"><header><h2>${cap(fd(x.id, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</h2><button class="btn ghost sm" data-a="recap" data-d="${x.id}">Modifica</button></header>${x.mood ? h`<span class="chip" style="color:var(--acid)">${moodIcon(x.mood)}${MOODS[x.mood]}</span>` : ''}${x.did ? h`<p style="white-space:pre-line">${x.did}</p>` : ''}${x.felt ? h`<p class="muted" style="white-space:pre-line">${x.felt}</p>` : ''}</section>`) : card(q ? 'Nessun risultato' : 'La prima pagina', h`<p class="muted">${q ? 'Prova con un’altra parola.' : 'Stasera scegli un umore e scrivi una riga. Basta quello.'}</p>`, { cls: '' })}`;
+  ${d.length ? d.slice(0, 120).map(x => h`<section class="card"><header><h2>${cap(fd(x.id, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</h2><button class="btn ghost sm" data-a="recap" data-d="${x.id}">Modifica</button></header>${x.mood ? h`<span class="chip" style="color:var(--acid)">${moodIcon(x.mood)}${MOODS[x.mood]}</span>` : ''}${actTags(x.acts)}${x.did ? h`<p style="white-space:pre-line">${x.did}</p>` : ''}${x.felt ? h`<p class="muted" style="white-space:pre-line">${x.felt}</p>` : ''}</section>`) : card(q ? 'Nessun risultato' : 'La prima pagina', h`<p class="muted">${q ? 'Prova con un’altra parola.' : 'Stasera scegli un umore e scrivi una riga. Basta quello.'}</p>`, { cls: '' })}`;
 }
 
-const SP = ['#7628B8', '#5f7d00', '#a81d6b', '#1f6f8b', '#8f5410', '#4a3a63'];
+const SP = ['#B3202E', '#2B5F86', '#7E5A14', '#6D4695', '#1F6F58', '#6B2F3A'];
 export function knowledge(st) {
   const v = st.kno || 'libri', q = (st.kq || '').toLowerCase(); let body, act;
   if (v === 'libri') { const b = live('books'), m = b.filter(x => !q || [x.title, x.author, x.genre, x.learned].join(' ').toLowerCase().includes(q)), read = m.filter(x => x.status === 'letto').sort(by(x => x.finished || '', -1)), y = today().slice(0, 4), rated = b.filter(x => +x.rating), row = x => h`<li><button class="t" data-a="edit" data-col="books" data-id="${x.id}">${x.title}<small>${x.author}</small></button>${x.status === 'da leggere' ? h`<button class="btn sm" data-a="read" data-id="${x.id}" data-v="in lettura">Inizia</button>` : h`<button class="btn sm acid" data-a="read" data-id="${x.id}" data-v="letto">Finito</button>`}</li>`;

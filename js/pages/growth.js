@@ -7,7 +7,7 @@ import { chart, hbars } from '../charts.js';
 import { habitBtn, MOODS, moodIcon, taskRow } from './parts.js';
 import { T, GOAL_CATS } from '../schema.js';
 
-const heat = (n = 18) => { const s = addDays(monday(today()), -7 * (n - 1)), ds = range(s, diff(s, today()) + 1), p = ds.map(L.pointsOn), m = Math.max(30, ...p); return h`<div class="heat" role="img" aria-label="Punti degli ultimi ${n * 7} giorni">${ds.map((d, i) => h`<i data-tip="${cap(fd(d))}: ${p[i]} punti" style="${p[i] ? `background:color-mix(in oklab,#B77BF0 ${Math.round(28 + 72 * p[i] / m)}%,#2D2439)` : ''}"></i>`)}</div><div class="row small muted">Meno<div style="flex:0 0 90px;height:10px;background:linear-gradient(90deg,#2D2439,#B77BF0)"></div>Più punti</div>`; };
+const heat = (n = 18) => { const s = addDays(monday(today()), -7 * (n - 1)), ds = range(s, diff(s, today()) + 1), p = ds.map(L.pointsOn), m = Math.max(30, ...p); return h`<div class="heat" role="img" aria-label="Punti degli ultimi ${n * 7} giorni">${ds.map((d, i) => h`<i data-tip="${cap(fd(d))}: ${p[i]} punti" style="${p[i] ? `background:color-mix(in oklab,#E0525C ${Math.round(28 + 72 * p[i] / m)}%,#3A161E)` : ''}"></i>`)}</div><div class="row small muted">Meno<div style="flex:0 0 90px;height:10px;background:linear-gradient(90deg,#3A161E,#E0525C)"></div>Più punti</div>`; };
 const weeks = n => Array.from({ length: n }, (_, i) => addDays(monday(today()), -7 * (n - 1 - i)));
 
 export function abitudini() {
@@ -33,16 +33,22 @@ export function obiettivi(st) {
   ${done.length ? card('Raggiunti', h`<ul class="list">${done.map(g => h`<li><span class="pos">${ic('check')}</span><button class="t" data-a="edit" data-col="goals" data-id="${g.id}">${g.title}</button><time>${rel(g.doneAt || today())}</time><button class="btn ghost sm" data-a="arc" data-col="goals" data-id="${g.id}">Archivia</button></li>`)}</ul>`, { cls: '' }) : ''}`;
 }
 
+/** Ultimi 90 giorni: com'è andata, cosa ho fatto, quali attività stanno con le giornate migliori. */
+const moodCards = ms => { const cmp = ms.acts.filter(a => a.rated >= 3).sort((a, b) => b.mood - a.mood);
+  return h`<div class="grid">${card('Com’è andata', ms.days ? hbars([5, 4, 3, 2, 1].map(n => [MOODS[n], ms.split[n - 1]]), v => v === 1 ? '1 giorno' : v + ' giorni', 'var(--s3)') : h`<p class="muted">Scegli l’umore nel recap.</p>`, { cls: 'c4' })}
+  ${card('Cosa ho fatto', ms.acts.length ? hbars(ms.acts.slice(0, 8).map(a => [a.name, a.n]), v => v === 1 ? '1 giorno' : v + ' giorni', 'var(--s2)') : h`<p class="muted">Segna le attività nel recap della giornata.</p>`, { cls: 'c4' })}
+  ${card('Umore e attività', cmp.length ? h`<p class="small muted">Umore medio nei giorni con quell’attività. La tua media è ${nf(ms.avg, 1)}.</p><ul class="list moods">${cmp.slice(0, 8).map(a => { const x = a.mood - ms.avg; return h`<li><span class="t">${a.name}<small>${a.rated} giorni</small></span><span class="num" style="font-size:22px">${nf(a.mood, 1)}</span><span class="small ${x >= .05 ? 'pos' : x <= -.05 ? 'neg' : 'muted'}" style="min-width:42px;text-align:right">${x >= .05 ? '+' : x <= -.05 ? '−' : ''}${nf(Math.abs(x), 1)}</span></li>`; })}</ul>` : h`<p class="muted">Servono almeno 3 giorni con umore e stessa attività per fare un confronto.</p>`, { cls: 'c4' })}</div>`; };
 export function statistiche() {
-  const w = weeks(12), hs = live('habits'), mood = L.series('mood', addDays(today(), -60)), lvl = L.level(L.totalPoints()), from = addDays(today(), -29), first = L.activeDays()[0];
+  const w = weeks(12), hs = live('habits'), mood = L.series('mood', addDays(today(), -60)), lvl = L.level(L.totalPoints()), from = addDays(today(), -29), first = L.activeDays()[0], ms = L.moodStats(addDays(today(), -89));
   const rate = hs.map(x => { const s = [from, x.createdAt || from].sort()[1], ds = range(s, diff(s, today()) + 1).filter(d => L.habitDue(x, d)); return [x.title, ds.length ? Math.round(100 * ds.filter(d => L.habitDone(x, d)).length / ds.length) : 0]; }).sort(by(r => r[1], -1));
   const spend = L.byCat(L.flow(from, today()).tx).slice(0, 7), lab = x => fd(x);
   if (!first && !spend.length) return h`${head('Statistiche')}${card('Ancora niente da misurare', h`<p class="muted">Completa un’attività o un’abitudine: i grafici si costruiscono con i tuoi dati, giorno dopo giorno.</p>`, { cls: '' })}`;
   return h`${head('Statistiche', first ? `Dal ${fd(first, { day: 'numeric', month: 'long', year: 'numeric' })}` : '')}
   <div class="kpis">${kpi('Livello', lvl.n, `${nf(L.totalPoints(), 0)} punti`)}${kpi('Attività chiuse', L.doneBetween('0', '9').length)}${kpi('Allenamenti', all('workouts').length)}${kpi('Obiettivi raggiunti', all('goals').filter(g => g.status === 'raggiunto').length)}${kpi('Libri letti', all('books').filter(b => b.status === 'letto').length)}</div>
+  ${ms.days || ms.acts.length ? moodCards(ms) : ''}
   <div class="grid">${card('Punti per settimana', chart({ type: 'bars', xf: lab, xh: 'Settimana dal', series: [{ name: 'Punti', color: 'var(--s1)', pts: w.map(x => ({ x, y: L.weekPoints(x) })) }] }), { cls: 'c6' })}
   ${card('Attività chiuse per settimana', chart({ type: 'bars', xf: lab, xh: 'Settimana dal', series: [{ name: 'Attività', color: 'var(--s2)', pts: w.map(x => ({ x, y: L.doneBetween(x, addDays(x, 6)).length })) }] }), { cls: 'c6' })}
-  ${card('Umore, da 1 a 5', mood.length ? chart({ series: [{ name: 'Umore', color: 'var(--s3)', pts: mood }] }) : h`<p class="muted">Compila il recap della giornata per vedere l’andamento.</p>`, { cls: 'c6' })}
+  ${card('Umore, da 1 a 5', mood.length ? chart({ series: [{ name: 'Umore', color: 'var(--s3)', pts: mood }] }) : h`<p class="muted">Compila il recap della giornata per vedere l’andamento.</p>`, { cls: 'c6', act: ms.avg ? h`<span class="num" style="font-size:24px">${nf(ms.avg, 1)}</span>` : '' })}
   ${card('Costanza, ultimi 30 giorni', rate.length ? hbars(rate, v => v + '%', 'var(--s1)', 100) : h`<p class="muted">Nessuna abitudine attiva.</p>`, { cls: 'c6' })}
   ${card('Ultime 18 settimane', heat(), { cls: 'c7' })}${card('Spese, ultimi 30 giorni', spend.length ? hbars(spend, v => money(v), 'var(--s3)') : h`<p class="muted">Nessuna spesa registrata.</p>`, { cls: 'c5' })}</div>`;
 }

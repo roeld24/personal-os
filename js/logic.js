@@ -58,7 +58,7 @@ export const habitDue = (h, d) => !h.days?.length || h.days.includes(dow(d));
 export const habitDone = (h, d) => day(d).habits?.[h.id] ?? (h.auto === 'workout' && all('workouts').some(w => w.date === d));
 export const toggleHabit = (h, d = today()) => save('days', d, { habits: { [h.id]: !habitDone(h, d) } });
 export const taskPoints = t => t.priority === 'alta' ? 10 : 5;
-export const pointsOn = d => sum(all('habits').filter(h => habitDone(h, d)), h => h.points) + sum(doneBetween(d, d), taskPoints) + (day(d).did || day(d).felt ? 5 : 0);
+export const pointsOn = d => sum(all('habits').filter(h => habitDone(h, d)), h => h.points) + sum(doneBetween(d, d), taskPoints) + (day(d).did || day(d).felt || day(d).acts?.length ? 5 : 0);
 export function streak(h) {
   let n = 0, d = today(); if (!habitDone(h, d)) d = addDays(d, -1);
   for (let i = 0; i < 730; i++, d = addDays(d, -1)) { if (habitDone(h, d)) n++; else if (habitDue(h, d)) break; }
@@ -165,3 +165,15 @@ export function parseTask(s) {
 export const parseExercise = l => { const m = l.trim().match(/^(.*?)\s+(\d+)\s*[x×]\s*(\d+)(?:\s*(?:@|a|da)?\s*([\d.,]+)\s*(?:kg)?)?$/i); return m ? { name: m[1].trim(), sets: +m[2], reps: +m[3], w: parseNum(m[4]) || 0 } : { name: l.trim(), sets: 3, reps: 10, w: 0 }; };
 export const exLine = e => `${e.name} ${e.sets}x${e.reps}${e.w ? ' ' + String(e.w).replace('.', ',') : ''}`;
 export const weekPoints = m => sum(range(m, 7), pointsOn);
+
+// ---- umore e attività del giorno
+export const ACTS = ['Palestra', 'Studio', 'Lavoro', 'Lezioni', 'Amici', 'Famiglia', 'Uscita', 'Sport', 'Lettura', 'Film e serie', 'Videogiochi', 'Musica', 'Faccende', 'Viaggio', 'Riposo'];
+/** Proposte predefinite più quelle aggiunte a mano, dalle più usate. */
+export function actNames() { const n = {}; for (const x of all('days')) for (const a of x.acts || []) n[a] = (n[a] || 0) + 1; return [...new Set([...Object.keys(n).sort((a, b) => n[b] - n[a]), ...ACTS])]; }
+/** Quante volte ogni attività e umore medio nei giorni in cui c'è. */
+export function moodStats(from, to = today()) {
+  const ds = all('days').filter(x => x.id >= from && x.id <= to), rated = ds.filter(x => x.mood), avg = a => a.length ? sum(a, x => x.mood) / a.length : null, m = new Map();
+  for (const x of ds) for (const a of x.acts || []) m.has(a) ? m.get(a).push(x) : m.set(a, [x]);
+  return { days: rated.length, avg: avg(rated), split: [1, 2, 3, 4, 5].map(n => rated.filter(x => +x.mood === n).length),
+    acts: [...m].map(([name, a]) => { const r = a.filter(x => x.mood); return { name, n: a.length, rated: r.length, mood: avg(r) }; }).sort((a, b) => b.n - a.n) };
+}

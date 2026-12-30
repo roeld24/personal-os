@@ -6,6 +6,7 @@ import { check, bar } from '../ui.js';
 
 export const moodIcon = n => ic('m' + n);
 export const MOODS = ['', 'Pessima', 'Fiacca', 'Così così', 'Buona', 'Ottima'];
+export const actTags = a => a?.length ? h`<div class="tags">${a.map(x => h`<span class="tag">${x}</span>`)}</div>` : '';
 /** d: giorno della ripetizione; vuoto = usa la data dell'attività */
 export function taskRow(t, d) {
   const on = L.taskDone(t, d || today()), late = !on && !d && t.date && t.date < today() && (!t.repeat || t.repeat === 'no');
