@@ -13,6 +13,8 @@ import finanze from './pages/finance.js';
 import salute from './pages/health.js';
 import { abitudini, obiettivi, statistiche, recap, archivio } from './pages/growth.js';
 import { carriera, personale, digitale, diario, knowledge, news, impostazioni } from './pages/life.js';
+import { hevy, twins } from './hevy.js';
+import { URL_ } from './config.js';
 import cyber from './pages/cyber.js';
 import { PILLS } from './pills.js';
 import ripetizioni from './pages/ripetizioni.js';
@@ -39,6 +41,7 @@ function render() {
   v.scrollTop = fresh ? 0 : top; mountCharts(v); hideTip();
   if (keep) { const e = document.getElementById(keep.id); if (e) { e.focus(); try { e.setSelectionRange(keep.s, keep.s); } catch { /* non testuale */ } } }
   if (fresh) { lastPage = page; shell(); } else bell();
+  if (page === 'salute' && Date.now() - pAt > 60000) loadPhone();
 }
 const logo = h`<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M4 4h32v24l-8 8H4z" fill="#B3202E"/><path d="M11 12l18 17M28 11 12 30" stroke="#F1E4D0" stroke-width="5" stroke-linecap="round"/><circle cx="29" cy="12" r="4" fill="#F2686C"/></svg>`;
 function shell() {
@@ -107,7 +110,7 @@ function drawW() {
   <div class="df"><button class="btn pri">Salva allenamento</button><span class="end"></span>${old ? h`<button type="button" class="btn ghost sm" data-a="wKill">Elimina</button>` : ''}</div></form>`);
   $('.db', dlg).scrollTop = top; const f = $('form', dlg);
   f.oninput = e => { const { w, i, j } = e.target.dataset; if (!w) return; W.dirty = true; if (w === 'date' || w === 'min') W[w] = e.target.value; else if (w === 'name') W.ex[i].name = e.target.value; else W.ex[i].sets[j][w] = e.target.value; };
-  f.onsubmit = async e => { e.preventDefault(); const ex = W.ex.map(x => ({ name: x.name.trim(), sets: x.sets.map(s => ({ r: parseNum(s.r) || 0, w: parseNum(s.w) || 0 })).filter(s => s.r) })).filter(x => x.name && x.sets.length); const err = m => { const p = $('.err', f); p.textContent = m; p.hidden = false; p.scrollIntoView({ block: 'nearest' }); };
+  f.onsubmit = async e => { e.preventDefault(); const ex = W.ex.map(x => ({ name: x.name.trim(), sets: x.sets.map(s => ({ ...s, r: parseNum(s.r) || 0, w: parseNum(s.w) || 0 })).filter(s => s.r || s.sec || s.km) })).filter(x => x.name && x.sets.length); const err = m => { const p = $('.err', f); p.textContent = m; p.hidden = false; p.scrollIntoView({ block: 'nearest' }); };
     if (!ex.length) return err('Aggiungi almeno un esercizio con una serie.'); if (!W.date) return err('Scegli la data.');
     if (await S.save('workouts', W.id || uid(), { title: W.title, date: W.date, min: parseNum(W.min) || '', ex })) { W = null; close(); toast('Allenamento salvato'); } else err('Non salvato. Riprova: le serie sono ancora qui.'); };
 }
@@ -140,6 +143,7 @@ let toImport = null;
 document.addEventListener('change', async e => {
   if (e.target.id === 'imp') { try { const j = JSON.parse(await e.target.files[0].text()); if (j.app !== 'personal-os' || typeof j.data !== 'object') throw 0; toImport = S.COLS.flatMap(c => Object.entries(j.data[c] || {}).filter(([id, x]) => /^[\w.~:@+-]{1,200}$/.test(id) && x && typeof x === 'object' && !Array.isArray(x)).map(([id, x]) => [c, { ...x, id }]));
       modal(h`<div>${dhead('Ripristinare i dati?')}<div class="db"><p>Il file contiene ${toImport.length} elementi. Quelli con lo stesso identificativo verranno sostituiti, gli altri restano.</p></div><div class="df"><button class="btn pri" data-a="doImport">Ripristina</button><button class="btn ghost" data-a="close">Annulla</button></div></div>`); } catch { toast('Questo file non è un’esportazione di Personal OS.', { bad: true }); } e.target.value = ''; }
+  if (e.target.id === 'hevy') { const x = e.target.files[0]; e.target.value = ''; if (x && S.isReady()) await importHevy(x); }
   const { f, s } = e.target.dataset; if (f) setSt({ f: { ...st.f, [f]: e.target.value } }); if (s) setSt({ [s]: e.target.value });
 });
 act.doImport = async (d, b) => { b.disabled = true; let n = 0; for (const [c, x] of toImport) { b.textContent = `${++n} di ${toImport.length}`; if (!await S.restore(c, x)) { b.disabled = false; b.textContent = 'Riprova'; return; } await new Promise(r => setTimeout(r, 60)); } close(); toast('Dati ripristinati'); };
@@ -153,6 +157,28 @@ act.news = async () => {
   catch (e) { console.error(e); toast('Aggiornamento non riuscito. Resta l’edizione precedente.', { bad: true }); }
   setSt({ newsBusy: false });
 };
+// ---- telefono (Health Connect) e Hevy
+act.phone = async () => {
+  if (L.phone?.linked && !await sure('Creare una nuova chiave?', 'Quella vecchia smette di funzionare: dovrai incollare la nuova nell’app sul telefono.', 'Crea la chiave')) return;
+  let key; try { key = await S.rpc('pos_health_key'); } catch (e) { console.error(e); return toast('Chiave non creata. Riprova.', { bad: true }); }
+  const row = (l, v) => h`<div class="fld"><span>${l}</span><div class="code"><code>${v}</code><button type="button" class="icon" data-a="copy" data-v="${v}" aria-label="Copia ${l}">${ic('copy')}</button></div></div>`;
+  modal(h`<div>${dhead('Collega il telefono')}<div class="db"><p>In HC Webhook apri <b>Webhooks</b>, aggiungi un indirizzo e un’intestazione (header) con questi valori.</p>${row('Indirizzo', URL_ + '/functions/v1/pos-health')}${row('Nome dell’intestazione', 'x-pos-key')}${row('Valore dell’intestazione', key)}<p class="muted small">La chiave si vede solo adesso e serve soltanto a inviare dati. Non condividerla.</p></div><div class="df"><button class="btn pri" data-a="close">Fatto</button></div></div>`);
+  loadPhone();
+};
+const sure = (t, p, cta) => new Promise(ok => { modal(h`<div>${dhead(t)}<div class="db"><p>${p}</p></div><div class="df"><button class="btn pri" id="yes">${cta}</button><button class="btn ghost" data-a="close">Annulla</button></div></div>`); $('#yes').onclick = () => { dlg.removeEventListener('close', no); close(); ok(true); }; const no = () => ok(false); dlg.addEventListener('close', no, { once: true }); });
+let pAt = 0;
+async function loadPhone() { if (S.local) return; pAt = Date.now(); try { L.setPhone(await S.rpc('pos_health_status')); render(); } catch (e) { console.error(e); } }
+async function importHevy(file) {
+  let r = null; try { r = hevy(await file.text()); } catch (e) { console.error(e); }
+  if (!r || !r.list.length) return toast('Questo file non è un’esportazione degli allenamenti di Hevy.', { bad: true });
+  const old = new Map(S.all('workouts').map(w => [w.id, w])), same = (a, b) => b && ['title', 'date', 'min'].every(k => a[k] === b[k]) && JSON.stringify(a.ex.map(e => [e.name, e.sets.map(s => [s.r, s.w])])) === JSON.stringify((b.ex || []).map(e => [e.name, e.sets.map(s => [s.r, s.w])]));
+  const todo = r.list.filter(w => !same(w, old.get(w.id))), hand = r.list.filter(w => !old.has(w.id) && S.all('workouts').some(o => o.date === w.date && !o.start)).length;
+  if (!todo.length) return toast('Già aggiornato: nessun allenamento nuovo nel file.');
+  modal(h`<div>${dhead('Importo da Hevy')}<div class="db"><p id="hv" role="status">0 di ${todo.length}</p></div></div>`);
+  let n = 0; for (const w of todo) { if (!await S.restore('workouts', w)) { close(); return toast(`Importati ${n} allenamenti su ${todo.length}. Ricarica lo stesso file per continuare.`, { bad: true }); }
+    for (const x of twins(w, S.all('workouts'))) await S.remove('workouts', x.id); n++; const e = $('#hv'); if (e) e.textContent = `${n} di ${todo.length}`; }
+  close(); toast(`${n === 1 ? '1 allenamento importato' : n + ' allenamenti importati'}${r.bad ? `, ${r.bad} ${r.bad === 1 ? 'riga non letta' : 'righe non lette'}` : ''}${hand ? `. ${hand === 1 ? 'Un giorno aveva' : hand + ' giorni avevano'} già un allenamento scritto a mano: controlla i doppioni` : ''}`);
+}
 act.calReload = async () => { await S.loadCalendar(true); toast(S.gcal.error || (S.gcal.on ? 'Calendario aggiornato' : 'Google Calendar non è ancora collegato'), { bad: !!S.gcal.error }); };
 act.logout = async () => { await signOut(); };
 

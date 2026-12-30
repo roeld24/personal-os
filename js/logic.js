@@ -120,6 +120,8 @@ export const savedFor = g => { const a = g.account && get('accounts', g.account)
 export const msProgress = c => c.milestones?.length ? Math.round(100 * c.milestones.filter(m => m.done).length / c.milestones.length) : null;
 
 // ---- salute
+/** Stato del collegamento con il telefono. */
+export let phone = null; export const setPhone = x => { phone = x; };
 export const METRICS = { weight: ['Peso', 'kg'], waist: ['Girovita', 'cm'], chest: ['Petto', 'cm'], arm: ['Braccio', 'cm'], hips: ['Fianchi', 'cm'], thigh: ['Coscia', 'cm'], steps: ['Passi', ''], sleep: ['Sonno', 'ore'], kcal: ['Calorie', 'kcal'], prot: ['Proteine', 'g'], carb: ['Carboidrati', 'g'], fat: ['Grassi', 'g'] };
 export const LIMITS = { weight: [25, 350], waist: [35, 250], sleep: [0, 24], steps: [0, 150000], kcal: [0, 20000] };
 export const series = (k, from = '') => all('days').filter(d => d[k] != null && d[k] !== '' && d.id >= from).sort(by(d => d.id)).map(d => ({ x: d.id, y: +d[k] }));
